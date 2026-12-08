@@ -1,0 +1,1318 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark light">
+  <title>RoomScale | Offline 3D Room Planner</title>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "/static/vendor/three.module.js"
+      }
+    }
+  </script>
+  <style>
+    :root {
+      color-scheme: dark light;
+      --bg-app: light-dark(#f1f5f9, #0b1120);
+      --bg-panel: light-dark(#ffffff, #111827);
+      --bg-elev: light-dark(#f8fafc, #1e293b);
+      --border: light-dark(#cbd5e1, #334155);
+      --text: light-dark(#0f172a, #f1f5f9);
+      --text-muted: light-dark(#475569, #94a3b8);
+      --accent: light-dark(#2563eb, #38bdf8);
+      --accent-ink: light-dark(#ffffff, #082f49);
+      --green: #22c55e;
+      --amber: #f59e0b;
+      --red: #ef4444;
+      accent-color: var(--accent);
+      scrollbar-color: light-dark(#94a3b8, #475569) light-dark(#e2e8f0, #0f172a);
+    }
+
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      background: var(--bg-app);
+      color: var(--text);
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      line-height: 1.45;
+    }
+
+    :focus-visible {
+      outline: 3px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    .app-shell {
+      display: grid;
+      grid-template-rows: auto 1fr;
+      height: 100vh;
+    }
+
+    header.topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      padding: 0.7rem 1.25rem;
+      background: var(--bg-panel);
+      border-bottom: 1px solid var(--border);
+      flex-wrap: wrap;
+    }
+    .brand {
+      display: flex;
+      align-items: baseline;
+      gap: 0.75rem;
+    }
+    .brand h1 {
+      margin: 0;
+      font-size: 1.15rem;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+    }
+    .brand-tag {
+      font-size: 0.8rem;
+      color: var(--text-muted);
+    }
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      flex-wrap: wrap;
+    }
+
+    .workspace {
+      display: grid;
+      grid-template-columns: 380px 1fr 340px;
+      min-height: 0;
+      overflow: hidden;
+    }
+    @media (max-width: 1180px) {
+      .workspace {
+        grid-template-columns: 340px 1fr;
+        grid-template-rows: 1fr auto;
+      }
+      aside.inspector {
+        grid-column: 1 / -1;
+        max-height: 360px;
+      }
+    }
+
+    aside.sidebar, aside.inspector {
+      background: var(--bg-panel);
+      border-right: 1px solid var(--border);
+      overflow-y: auto;
+      padding: 1rem;
+      display: flex;
+      flex-direction: column;
+      gap: 1rem;
+    }
+    aside.inspector {
+      border-right: 0;
+      border-left: 1px solid var(--border);
+    }
+
+    main.viewport-col {
+      position: relative;
+      display: grid;
+      grid-template-rows: 1fr auto;
+      min-height: 0;
+      background: #090e1a;
+    }
+
+    #three-stage {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      min-height: 360px;
+      overflow: hidden;
+    }
+    #three-stage canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    .hud-bar {
+      position: absolute;
+      top: 0.75rem;
+      left: 0.75rem;
+      right: 0.75rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      pointer-events: none;
+      gap: 0.75rem;
+    }
+    .hud-group {
+      pointer-events: auto;
+      display: flex;
+      gap: 0.4rem;
+      flex-wrap: wrap;
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px solid #334155;
+      border-radius: 8px;
+      padding: 0.35rem 0.5rem;
+      color: #f8fafc;
+      font-size: 0.82rem;
+    }
+    .hud-group .pill {
+      background: rgba(30, 41, 59, 0.95);
+      color: #f8fafc;
+      border-color: #475569;
+    }
+    .hud-group button {
+      background: #1e293b;
+      color: #f8fafc;
+      border-color: #475569;
+    }
+
+    .calibration-strip {
+      background: var(--bg-panel);
+      border-top: 1px solid var(--border);
+      padding: 0.75rem 1rem;
+      display: flex;
+      gap: 1rem;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+
+    section.card, fieldset.card {
+      background: var(--bg-elev);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 0.85rem;
+      margin: 0;
+    }
+    section.card h2, fieldset.card legend {
+      font-size: 0.92rem;
+      font-weight: 700;
+      margin: 0 0 0.65rem 0;
+      padding: 0;
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 0.25rem;
+      margin-bottom: 0.65rem;
+    }
+    .field-row {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 0.5rem;
+      margin-bottom: 0.65rem;
+    }
+    .field-row-2 {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 0.5rem;
+      margin-bottom: 0.65rem;
+    }
+    label {
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: var(--text-muted);
+    }
+    input[type="text"], input[type="number"], select {
+      font: inherit;
+      font-size: 0.88rem;
+      padding: 0.42rem 0.55rem;
+      min-height: 36px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--bg-panel);
+      color: var(--text);
+      width: 100%;
+    }
+    input:user-invalid {
+      border-color: var(--red);
+    }
+
+    button, a.btn {
+      font: inherit;
+      font-size: 0.85rem;
+      font-weight: 600;
+      min-height: 36px;
+      padding: 0.4rem 0.8rem;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--bg-elev);
+      color: var(--text);
+      cursor: pointer;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.35rem;
+    }
+    button.primary {
+      background: var(--accent);
+      color: var(--accent-ink);
+      border-color: transparent;
+    }
+    button:disabled, a.btn[aria-disabled="true"] {
+      opacity: 0.48;
+      cursor: not-allowed;
+    }
+
+    .dropzone {
+      border: 2px dashed var(--border);
+      border-radius: 8px;
+      padding: 0.9rem;
+      text-align: center;
+      cursor: pointer;
+      background: var(--bg-panel);
+      transition: border-color 0.15s ease;
+    }
+    .dropzone.dragover {
+      border-color: var(--accent);
+    }
+    .hint {
+      font-size: 0.78rem;
+      color: var(--text-muted);
+      margin: 0.25rem 0 0 0;
+    }
+
+    .photo-canvas-wrap {
+      position: relative;
+      width: 100%;
+      background: #020617;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      overflow: hidden;
+    }
+    #calib-canvas {
+      display: block;
+      width: 100%;
+      height: auto;
+      cursor: crosshair;
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.3rem;
+      font-size: 0.75rem;
+      font-weight: 600;
+      padding: 0.18rem 0.55rem;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--bg-panel);
+    }
+    .pill.red { border-color: var(--red); color: light-dark(#991b1b, #fca5a5); background: rgba(239, 68, 68, 0.15); }
+    .pill.amber { border-color: var(--amber); color: light-dark(#92400e, #fcd34d); background: rgba(245, 158, 11, 0.15); }
+    .pill.green { border-color: var(--green); color: light-dark(#166534, #86efac); background: rgba(34, 197, 94, 0.15); }
+
+    ul.item-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 0.45rem;
+    }
+    ul.item-list li {
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 0.45rem 0.6rem;
+      font-size: 0.82rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 0.5rem;
+    }
+    .alert-card {
+      border-left: 4px solid var(--amber);
+      background: var(--bg-panel);
+      border-radius: 6px;
+      padding: 0.55rem 0.65rem;
+      font-size: 0.82rem;
+    }
+    .alert-card.red { border-left-color: var(--red); }
+    .alert-card.green { border-left-color: var(--green); }
+
+    dialog#composite-dialog {
+      max-width: min(92vw, 980px);
+      width: 100%;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      background: var(--bg-panel);
+      color: var(--text);
+      padding: 1rem;
+    }
+    dialog::backdrop {
+      background: rgba(2, 6, 23, 0.76);
+    }
+    #composite-img {
+      max-width: 100%;
+      max-height: 75vh;
+      width: auto;
+      height: auto;
+      margin: 0 auto;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      display: block;
+    }
+    .status-banner {
+      font-size: 0.82rem;
+      padding: 0.45rem 0.65rem;
+      border-radius: 6px;
+      background: var(--bg-elev);
+      border: 1px solid var(--border);
+    }
+    .status-banner.error {
+      border-color: var(--red);
+      color: light-dark(#991b1b, #fca5a5);
+    }
+  </style>
+</head>
+<body>
+<div class="app-shell">
+  <header class="topbar">
+    <div class="brand">
+      <h1>RoomScale</h1>
+      <span class="brand-tag">Local Molmo3-4B 3D Room Planner &amp; Clearance Checker</span>
+      <span id="health-pill" class="pill">Checking GPU...</span>
+    </div>
+    <div class="header-actions">
+      <button type="button" id="btn-composite" disabled>Preview 2D Composite</button>
+      <a class="btn" id="btn-glb" href="#" download="room.glb" aria-disabled="true">Download room.glb</a>
+      <a class="btn" id="btn-svg" href="#" download="floorplan.svg" aria-disabled="true">Download floorplan.svg</a>
+    </div>
+  </header>
+
+  <div class="workspace">
+    <aside class="sidebar">
+      <form id="scan-form" class="card">
+        <h2>1. Upload 1-4 Room Photos</h2>
+        <div id="dropzone" class="dropzone" tabindex="0" role="button" aria-label="Select 1 to 4 room photos">
+          <strong id="drop-label">Drop 1 to 4 photos here or click to browse</strong>
+          <p class="hint">JPEG, PNG, WebP, or HEIC. EXIF FOV is parsed automatically.</p>
+          <input type="file" id="photo-input" name="files" accept="image/*,.heic,.heif" multiple style="display:none">
+        </div>
+        <div id="file-summary" class="hint" style="margin-bottom:0.6rem;">No files selected.</div>
+
+        <div class="field">
+          <label for="categories-input">Target Categories</label>
+          <input type="text" id="categories-input" name="categories"
+                 value="sofa, desk, chair, table, cabinet, shelf, bookcase, bed, door, doorframe, counter, workbench">
+        </div>
+        <div class="field-row-2">
+          <div class="field">
+            <label for="hfov-input">HFOV Override (deg)</label>
+            <input type="number" id="hfov-input" name="hfov_override" min="10" max="160" step="0.1" placeholder="Auto EXIF">
+          </div>
+          <div class="field">
+            <label for="vfov-input">VFOV Override (deg)</label>
+            <input type="number" id="vfov-input" name="vfov_override" min="10" max="160" step="0.1" placeholder="Auto EXIF">
+          </div>
+        </div>
+        <button type="submit" id="btn-scan" class="primary" style="width:100%;">Scan Room with Molmo3-4B</button>
+      </form>
+
+      <div id="status-box" class="status-banner" role="status" aria-live="polite">
+        Ready. Upload 1-4 overlapping room photos to lift 3D furniture boxes and floor planes.
+      </div>
+
+      <section class="card">
+        <h2>2. Calibration Photo Clicker</h2>
+        <div class="field-row-2">
+          <div class="field">
+            <label for="view-select">Photo Angle</label>
+            <select id="view-select"></select>
+          </div>
+          <div class="field">
+            <label for="plane-select">Click Plane</label>
+            <select id="plane-select">
+              <option value="auto">Auto (Box / Floor)</option>
+              <option value="vertical">Vertical (Door / Wall)</option>
+              <option value="floor">Floor Plane (y = 0)</option>
+            </select>
+          </div>
+        </div>
+        <div class="photo-canvas-wrap">
+          <canvas id="calib-canvas" width="640" height="480" aria-label="Calibration image canvas"></canvas>
+        </div>
+        <p id="calib-hint" class="hint">Click two endpoints of a known object (e.g., an 80 cm doorframe).</p>
+        <div class="field-row-2" style="margin-top:0.55rem;">
+          <div class="field">
+            <label for="span-meters">Known Span (m)</label>
+            <input type="number" id="span-meters" min="0.05" max="25" step="0.01" value="0.80">
+          </div>
+          <div class="field">
+            <label for="span-preset">Quick Presets</label>
+            <select id="span-preset">
+              <option value="">Custom</option>
+              <option value="0.80" selected>Interior Door (80 cm)</option>
+              <option value="0.90">Wide Door (90 cm)</option>
+              <option value="0.297">A4 Long Edge (29.7 cm)</option>
+              <option value="2.00">Door Height (200 cm)</option>
+            </select>
+          </div>
+        </div>
+        <div class="field-row-2">
+          <button type="button" id="btn-apply-calib" class="primary" disabled>Apply 2-Point Scale</button>
+          <button type="button" id="btn-clear-clicks">Clear Points</button>
+        </div>
+        <div id="scale-badge" class="hint">Scale: 1.0000x (uncalibrated)</div>
+      </section>
+    </aside>
+
+    <main class="viewport-col">
+      <div id="three-stage">
+        <div class="hud-bar">
+          <div class="hud-group">
+            <button type="button" id="btn-reset-cam">Reset Orbit</button>
+            <button type="button" id="btn-top-view">Top-Down XZ</button>
+            <button type="button" id="btn-toggle-walls" aria-pressed="true">Walls: On</button>
+          </div>
+          <div class="hud-group" id="viewport-legend">
+            <span class="pill">Drag green/amber/red candidate boxes on floor</span>
+          </div>
+        </div>
+      </div>
+      <div class="calibration-strip">
+        <span class="pill" id="strip-counts">0 objects | 0 walls | 0 doors</span>
+        <span class="pill" id="strip-fov">FOV: --</span>
+        <span class="hint" style="margin:0;">Walkway threshold: 0.60 m | Measurement tolerance: ±5 cm</span>
+      </div>
+    </main>
+
+    <aside class="inspector">
+      <form id="candidate-form" class="card">
+        <h2>3. Add Candidate Furniture</h2>
+        <div class="field-row-2">
+          <div class="field">
+            <label for="cand-preset">Furniture Preset</label>
+            <select id="cand-preset">
+              <option value="L-Desk,220,95,78">L-Desk (220x95x78 cm)</option>
+              <option value="Workbench,200,80,88">Workbench (200x80x88 cm)</option>
+              <option value="Dining Table,180,90,75">Dining Table (180x90x75 cm)</option>
+              <option value="Sofa,210,92,82">Sofa (210x92x82 cm)</option>
+              <option value="Bookshelf,120,40,200">Bookshelf (120x40x200 cm)</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="cand-label">Label</label>
+            <input type="text" id="cand-label" value="L-Desk" required>
+          </div>
+        </div>
+        <div class="field-row">
+          <div class="field">
+            <label for="cand-w">W (cm)</label>
+            <input type="number" id="cand-w" min="5" max="1500" step="1" value="220" required>
+          </div>
+          <div class="field">
+            <label for="cand-d">D (cm)</label>
+            <input type="number" id="cand-d" min="5" max="1500" step="1" value="95" required>
+          </div>
+          <div class="field">
+            <label for="cand-h">H (cm)</label>
+            <input type="number" id="cand-h" min="5" max="500" step="1" value="78" required>
+          </div>
+        </div>
+        <div class="field-row">
+          <div class="field">
+            <label for="cand-x">X (m)</label>
+            <input type="number" id="cand-x" step="0.05" value="0.00" required>
+          </div>
+          <div class="field">
+            <label for="cand-z">Z (m)</label>
+            <input type="number" id="cand-z" step="0.05" value="-2.00" required>
+          </div>
+          <div class="field">
+            <label for="cand-yaw">Yaw (deg)</label>
+            <input type="number" id="cand-yaw" step="5" value="0" required>
+          </div>
+        </div>
+        <button type="submit" id="btn-add-cand" class="primary" style="width:100%;" disabled>Place Candidate in 3D</button>
+      </form>
+
+      <form id="door-form" class="card">
+        <h2>Door-Swing Arc Check</h2>
+        <div class="field-row-2">
+          <div class="field">
+            <label for="door-radius">Swing Radius (cm)</label>
+            <input type="number" id="door-radius" min="30" max="200" step="1" value="85" required>
+          </div>
+          <div class="field">
+            <label for="door-sweep">Sweep (deg)</label>
+            <input type="number" id="door-sweep" min="-180" max="180" step="5" value="90" required>
+          </div>
+        </div>
+        <div class="field-row">
+          <div class="field">
+            <label for="door-hx">Hinge X (m)</label>
+            <input type="number" id="door-hx" step="0.05" value="-1.10" required>
+          </div>
+          <div class="field">
+            <label for="door-hz">Hinge Z (m)</label>
+            <input type="number" id="door-hz" step="0.05" value="-2.40" required>
+          </div>
+          <div class="field">
+            <label for="door-start">Start (deg)</label>
+            <input type="number" id="door-start" step="5" value="0" required>
+          </div>
+        </div>
+        <button type="submit" id="btn-add-door" style="width:100%;" disabled>Add / Update Door Swing</button>
+      </form>
+
+      <section class="card">
+        <h2>Clearance &amp; Collision Alerts</h2>
+        <div id="alerts-list" style="display:flex;flex-direction:column;gap:0.45rem;">
+          <div class="hint">No room scanned yet.</div>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>Scene Objects</h2>
+        <ul id="objects-list" class="item-list"></ul>
+      </section>
+    </aside>
+  </div>
+</div>
+
+<dialog id="composite-dialog" aria-labelledby="composite-title">
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.75rem;gap:0.5rem;">
+    <h2 id="composite-title" style="margin:0;font-size:1.05rem;">Occluded 2D Photo Composite Preview</h2>
+    <div style="display:flex;gap:0.5rem;align-items:center;">
+      <select id="composite-view-select" aria-label="Composite camera angle"></select>
+      <button type="button" id="btn-close-dialog">Close</button>
+    </div>
+  </div>
+  <img id="composite-img" alt="Candidate furniture composited behind foreground masks">
+</dialog>
+
+<script type="module">
+  import * as THREE from 'three';
+  import { OrbitControls } from '/static/vendor/OrbitControls.js';
+
+  const state = {
+    sessionId: null,
+    scene: null,
+    activeView: 0,
+    clicks: [],
+    selectedCandidateId: null,
+    showWalls: true,
+    photoImg: null,
+  };
+
+  // --- DOM refs ---
+  const elHealth = document.getElementById('health-pill');
+  const elStatus = document.getElementById('status-box');
+  const elDrop = document.getElementById('dropzone');
+  const elFileInput = document.getElementById('photo-input');
+  const elFileSummary = document.getElementById('file-summary');
+  const elScanForm = document.getElementById('scan-form');
+  const elBtnScan = document.getElementById('btn-scan');
+  const elViewSelect = document.getElementById('view-select');
+  const elPlaneSelect = document.getElementById('plane-select');
+  const elCanvas = document.getElementById('calib-canvas');
+  const ctx2d = elCanvas.getContext('2d');
+  const elSpanMeters = document.getElementById('span-meters');
+  const elSpanPreset = document.getElementById('span-preset');
+  const elBtnCalib = document.getElementById('btn-apply-calib');
+  const elBtnClear = document.getElementById('btn-clear-clicks');
+  const elScaleBadge = document.getElementById('scale-badge');
+  const elCandForm = document.getElementById('candidate-form');
+  const elCandPreset = document.getElementById('cand-preset');
+  const elBtnAddCand = document.getElementById('btn-add-cand');
+  const elDoorForm = document.getElementById('door-form');
+  const elBtnAddDoor = document.getElementById('btn-add-door');
+  const elAlertsList = document.getElementById('alerts-list');
+  const elObjectsList = document.getElementById('objects-list');
+  const elBtnGlb = document.getElementById('btn-glb');
+  const elBtnSvg = document.getElementById('btn-svg');
+  const elBtnComp = document.getElementById('btn-composite');
+  const elDialog = document.getElementById('composite-dialog');
+  const elCompImg = document.getElementById('composite-img');
+  const elCompView = document.getElementById('composite-view-select');
+  const elStripCounts = document.getElementById('strip-counts');
+  const elStripFov = document.getElementById('strip-fov');
+
+  function setStatus(msg, isError = false) {
+    elStatus.textContent = msg;
+    elStatus.classList.toggle('error', isError);
+  }
+
+  async function apiJson(url, options) {
+    const res = await fetch(url, options);
+    let body = null;
+    try {
+      body = await res.json();
+    } catch {
+      body = null;
+    }
+    if (!res.ok) {
+      throw new Error(body?.detail || `${res.status} ${res.statusText || 'Request failed'}`);
+    }
+    return body;
+  }
+
+  for (const link of [elBtnGlb, elBtnSvg]) {
+    link.addEventListener('click', (e) => {
+      if (link.getAttribute('aria-disabled') === 'true') e.preventDefault();
+    });
+  }
+
+  // --- Three.js Scene ---
+  const stage = document.getElementById('three-stage');
+  const renderer = new THREE.WebGLRenderer({ antialias: true });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.setSize(stage.clientWidth, stage.clientHeight);
+  stage.appendChild(renderer.domElement);
+
+  const scene3d = new THREE.Scene();
+  scene3d.background = new THREE.Color(0x090e1a);
+  const camera = new THREE.PerspectiveCamera(52, stage.clientWidth / Math.max(1, stage.clientHeight), 0.05, 100);
+  camera.position.set(2.8, 3.0, 2.2);
+
+  const controls = new OrbitControls(camera, renderer.domElement);
+  controls.enableDamping = true;
+  controls.target.set(0, 0.5, -2.0);
+
+  scene3d.add(new THREE.AmbientLight(0xffffff, 0.75));
+  const dirLight = new THREE.DirectionalLight(0xffffff, 0.85);
+  dirLight.position.set(4, 8, 5);
+  scene3d.add(dirLight);
+
+  const gridHelper = new THREE.GridHelper(16, 32, 0x334155, 0x1e293b);
+  scene3d.add(gridHelper);
+  const roomGroup = new THREE.Group();
+  scene3d.add(roomGroup);
+
+  const draggableMeshes = [];
+  const raycaster = new THREE.Raycaster();
+  const pointerNdc = new THREE.Vector2();
+  const floorPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+  let dragTarget = null;
+  let dragMoved = false;
+  let dragOffsetXZ = new THREE.Vector2();
+  let photoLoadSeq = 0;
+
+  function resizeThree() {
+    const w = stage.clientWidth;
+    const h = Math.max(1, stage.clientHeight);
+    camera.aspect = w / h;
+    camera.updateProjectionMatrix();
+    renderer.setSize(w, h);
+  }
+  window.addEventListener('resize', resizeThree);
+
+  function animate() {
+    requestAnimationFrame(animate);
+    controls.update();
+    renderer.render(scene3d, camera);
+  }
+  animate();
+
+  // --- Drag candidate boxes along XZ floor ---
+  function updatePointer(ev) {
+    const rect = renderer.domElement.getBoundingClientRect();
+    pointerNdc.x = ((ev.clientX - rect.left) / rect.width) * 2 - 1;
+    pointerNdc.y = -((ev.clientY - rect.top) / rect.height) * 2 + 1;
+  }
+
+  renderer.domElement.addEventListener('pointerdown', (ev) => {
+    if (!draggableMeshes.length) return;
+    updatePointer(ev);
+    raycaster.setFromCamera(pointerNdc, camera);
+    const hits = raycaster.intersectObjects(draggableMeshes, false);
+    if (!hits.length) return;
+    const hitFloor = new THREE.Vector3();
+    if (!raycaster.ray.intersectPlane(floorPlane, hitFloor)) return;
+    dragTarget = hits[0].object;
+    dragMoved = false;
+    controls.enabled = false;
+    dragOffsetXZ.set(dragTarget.position.x - hitFloor.x, dragTarget.position.z - hitFloor.z);
+    state.selectedCandidateId = dragTarget.userData.boxId;
+  });
+
+  renderer.domElement.addEventListener('pointermove', (ev) => {
+    if (!dragTarget) return;
+    updatePointer(ev);
+    raycaster.setFromCamera(pointerNdc, camera);
+    const hitFloor = new THREE.Vector3();
+    if (raycaster.ray.intersectPlane(floorPlane, hitFloor)) {
+      dragMoved = true;
+      dragTarget.position.x = hitFloor.x + dragOffsetXZ.x;
+      dragTarget.position.z = hitFloor.z + dragOffsetXZ.y;
+    }
+  });
+
+  function cancelDrag() {
+    if (!dragTarget) return;
+    dragTarget = null;
+    dragMoved = false;
+    controls.enabled = true;
+  }
+
+  window.addEventListener('pointercancel', cancelDrag);
+
+  window.addEventListener('pointerup', async () => {
+    if (!dragTarget || !state.sessionId) return;
+    const moved = dragTarget;
+    const didMove = dragMoved;
+    dragTarget = null;
+    dragMoved = false;
+    controls.enabled = true;
+    if (!didMove) return;
+    const boxData = state.scene.boxes.find((b) => b.id === moved.userData.boxId);
+    if (!boxData) return;
+    document.getElementById('cand-x').value = moved.position.x.toFixed(2);
+    document.getElementById('cand-z').value = moved.position.z.toFixed(2);
+    await saveCandidate({
+      id: boxData.id,
+      label: boxData.label,
+      width_m: boxData.size[0],
+      depth_m: boxData.size[2],
+      height_m: boxData.size[1],
+      center_xz: [moved.position.x, moved.position.z],
+      yaw_deg: moved.userData.yawDeg || 0,
+    });
+  });
+
+  function disposeObject3D(obj) {
+    obj.traverse((child) => {
+      if (child.geometry) child.geometry.dispose();
+      if (child.material) {
+        const mats = Array.isArray(child.material) ? child.material : [child.material];
+        for (const m of mats) m.dispose();
+      }
+    });
+  }
+
+  // --- Render Three.js Scene from API JSON ---
+  function renderThreeScene(data) {
+    while (roomGroup.children.length) {
+      const child = roomGroup.children[0];
+      roomGroup.remove(child);
+      disposeObject3D(child);
+    }
+    draggableMeshes.length = 0;
+
+    const sevMap = {};
+    const doorHitIds = new Set();
+    for (const a of data.alerts || []) {
+      if (a.kind === 'door_collision') doorHitIds.add(a.target_id);
+      if (!sevMap[a.source_id] || a.severity === 'red') sevMap[a.source_id] = a.severity;
+    }
+
+    if (state.showWalls) {
+      for (const w of data.walls || []) {
+        const n = new THREE.Vector3(w.normal[0], 0, w.normal[2]).normalize();
+        const tangent = new THREE.Vector3(-n.z, 0, n.x);
+        const up = new THREE.Vector3(0, 1, 0);
+        const mat4 = new THREE.Matrix4().makeBasis(tangent, up, n);
+        const geom = new THREE.BoxGeometry(w.width, w.height, 0.06);
+        const mat = new THREE.MeshStandardMaterial({
+          color: 0x94a3b8,
+          transparent: true,
+          opacity: 0.25,
+          roughness: 0.9,
+        });
+        const mesh = new THREE.Mesh(geom, mat);
+        mesh.setRotationFromMatrix(mat4);
+        mesh.position.set(w.point[0], w.height * 0.5, w.point[2]);
+        roomGroup.add(mesh);
+      }
+    }
+
+    for (const box of data.boxes || []) {
+      const geom = new THREE.BoxGeometry(box.size[0], box.size[1], box.size[2]);
+      let colorHex = 0x60a5fa;
+      let opacity = 0.52;
+      if (box.kind === 'candidate') {
+        const sev = sevMap[box.id];
+        colorHex = sev === 'red' ? 0xef4444 : (sev === 'amber' ? 0xf59e0b : 0x22c55e);
+        opacity = 0.72;
+      } else if (box.label.toLowerCase().includes('door')) {
+        colorHex = 0x2dd4bf;
+      }
+      const mat = new THREE.MeshStandardMaterial({
+        color: colorHex,
+        transparent: true,
+        opacity,
+        roughness: 0.65,
+      });
+      const mesh = new THREE.Mesh(geom, mat);
+      const R = box.rotation;
+      const m4 = new THREE.Matrix4().set(
+        R[0][0], R[0][1], R[0][2], 0,
+        R[1][0], R[1][1], R[1][2], 0,
+        R[2][0], R[2][1], R[2][2], 0,
+        0, 0, 0, 1
+      );
+      mesh.setRotationFromMatrix(m4);
+      mesh.position.set(box.center[0], box.center[1], box.center[2]);
+
+      const edges = new THREE.LineSegments(
+        new THREE.EdgesGeometry(geom),
+        new THREE.LineBasicMaterial({ color: colorHex })
+      );
+      mesh.add(edges);
+      roomGroup.add(mesh);
+
+      if (box.kind === 'candidate') {
+        mesh.userData = {
+          boxId: box.id,
+          yawDeg: Math.round((Math.atan2(R[0][2], R[0][0]) * 180) / Math.PI),
+        };
+        draggableMeshes.push(mesh);
+      }
+    }
+
+    // Door swings
+    for (const sw of data.door_swings || []) {
+      const shape = new THREE.Shape();
+      const a0 = (sw.start_angle_deg * Math.PI) / 180;
+      const a1 = ((sw.start_angle_deg + sw.sweep_deg) * Math.PI) / 180;
+      shape.moveTo(0, 0);
+      shape.absarc(0, 0, sw.radius_m, a0, a1, sw.sweep_deg < 0);
+      shape.lineTo(0, 0);
+      const geom = new THREE.ShapeGeometry(shape, 28);
+      // Shape is in XY; rotate +90deg around X so +Y -> +Z in XZ floor plane
+      geom.rotateX(Math.PI / 2);
+      const hit = doorHitIds.has(sw.id);
+      const mat = new THREE.MeshBasicMaterial({
+        color: hit ? 0xef4444 : 0x38bdf8,
+        transparent: true,
+        opacity: hit ? 0.42 : 0.25,
+        side: THREE.DoubleSide,
+      });
+      const wedge = new THREE.Mesh(geom, mat);
+      wedge.position.set(sw.hinge_xz[0], 0.015, sw.hinge_xz[1]);
+      roomGroup.add(wedge);
+    }
+
+    // Camera frustum markers
+    for (const cam of data.camera_poses || []) {
+      const cone = new THREE.Mesh(
+        new THREE.ConeGeometry(0.14, 0.28, 4),
+        new THREE.MeshBasicMaterial({ color: 0xfacc15, wireframe: true })
+      );
+      const R = cam.R_cam_to_room;
+      const m4 = new THREE.Matrix4().set(
+        R[0][0], R[0][1], R[0][2], 0,
+        R[1][0], R[1][1], R[1][2], 0,
+        R[2][0], R[2][1], R[2][2], 0,
+        0, 0, 0, 1
+      );
+      cone.setRotationFromMatrix(m4);
+      cone.rotateX(-Math.PI / 2);
+      cone.position.set(cam.position_room[0], cam.position_room[1], cam.position_room[2]);
+      roomGroup.add(cone);
+    }
+  }
+
+  // --- 2D Photo Calibration Canvas ---
+  function drawCalibrationCanvas() {
+    const w = elCanvas.width;
+    const h = elCanvas.height;
+    ctx2d.clearRect(0, 0, w, h);
+    ctx2d.fillStyle = '#020617';
+    ctx2d.fillRect(0, 0, w, h);
+    if (!state.photoImg) return;
+    ctx2d.drawImage(state.photoImg, 0, 0, w, h);
+
+    if (state.scene) {
+      const photoMeta = (state.scene.photos || [])[state.activeView];
+      const sx = photoMeta ? w / photoMeta.width : 1;
+      const sy = photoMeta ? h / photoMeta.height : 1;
+      for (const b of state.scene.boxes || []) {
+        if (b.kind !== 'existing' || b.view_index !== state.activeView || !b.center_2d) continue;
+        const px = b.center_2d[0] * sx;
+        const py = b.center_2d[1] * sy;
+        ctx2d.fillStyle = 'rgba(15, 23, 42, 0.85)';
+        ctx2d.strokeStyle = '#38bdf8';
+        ctx2d.lineWidth = 1.5;
+        ctx2d.beginPath();
+        ctx2d.arc(px, py, 5, 0, Math.PI * 2);
+        ctx2d.fill();
+        ctx2d.stroke();
+        ctx2d.font = '600 12px system-ui, sans-serif';
+        ctx2d.fillStyle = '#f8fafc';
+        ctx2d.fillText(`${b.label} (${b.size[0].toFixed(2)}m)`, px + 8, py + 4);
+      }
+    }
+
+    if (state.clicks.length) {
+      ctx2d.strokeStyle = '#facc15';
+      ctx2d.fillStyle = '#facc15';
+      ctx2d.lineWidth = 2.5;
+      for (const pt of state.clicks) {
+        ctx2d.beginPath();
+        ctx2d.arc(pt.cx, pt.cy, 6, 0, Math.PI * 2);
+        ctx2d.fill();
+      }
+      if (state.clicks.length === 2) {
+        ctx2d.beginPath();
+        ctx2d.moveTo(state.clicks[0].cx, state.clicks[0].cy);
+        ctx2d.lineTo(state.clicks[1].cx, state.clicks[1].cy);
+        ctx2d.stroke();
+      }
+    }
+  }
+
+  async function loadPhotoIntoCanvas(viewIndex) {
+    const seq = ++photoLoadSeq;
+    state.activeView = viewIndex;
+    state.clicks = [];
+    elBtnCalib.disabled = true;
+    elCanvas.dataset.loaded = '0';
+    const photos = state.scene?.photos || [];
+    const meta = photos[viewIndex];
+    if (!meta) return;
+    elStripFov.textContent = `FOV: ${meta.hfov_deg.toFixed(1)}° × ${meta.vfov_deg.toFixed(1)}° (${meta.fov_source})`;
+
+    const img = new Image();
+    img.onload = () => {
+      if (seq !== photoLoadSeq) return;
+      state.photoImg = img;
+      const ratio = img.naturalHeight / Math.max(1, img.naturalWidth);
+      elCanvas.width = 640;
+      elCanvas.height = Math.round(640 * ratio);
+      elCanvas.dataset.loaded = '1';
+      drawCalibrationCanvas();
+    };
+    img.onerror = () => {
+      if (seq !== photoLoadSeq) return;
+      elCanvas.dataset.loaded = '0';
+      setStatus('Failed to load photo into calibration canvas.', true);
+    };
+    img.src = meta.url;
+  }
+
+  elCanvas.addEventListener('click', (ev) => {
+    if (!state.scene || !state.photoImg) return;
+    const rect = elCanvas.getBoundingClientRect();
+    const cx = ((ev.clientX - rect.left) / rect.width) * elCanvas.width;
+    const cy = ((ev.clientY - rect.top) / rect.height) * elCanvas.height;
+    const meta = state.scene.photos[state.activeView];
+    const px = (cx / elCanvas.width) * meta.width;
+    const py = (cy / elCanvas.height) * meta.height;
+    if (state.clicks.length >= 2) state.clicks = [];
+    state.clicks.push({ cx, cy, px, py });
+    elBtnCalib.disabled = state.clicks.length !== 2;
+    drawCalibrationCanvas();
+  });
+
+  elBtnClear.addEventListener('click', () => {
+    state.clicks = [];
+    elBtnCalib.disabled = true;
+    drawCalibrationCanvas();
+  });
+
+  elSpanPreset.addEventListener('change', () => {
+    if (elSpanPreset.value) elSpanMeters.value = elSpanPreset.value;
+  });
+
+  elBtnCalib.addEventListener('click', async () => {
+    if (!state.sessionId || state.clicks.length !== 2) return;
+    const known = parseFloat(elSpanMeters.value);
+    if (!Number.isFinite(known) || known <= 0) {
+      setStatus('Enter a valid positive known span in meters.', true);
+      return;
+    }
+    try {
+      const body = await apiJson(`/api/session/${state.sessionId}/calibrate`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          mode: 'pixel_span',
+          view_index: state.activeView,
+          p1: [state.clicks[0].px, state.clicks[0].py],
+          p2: [state.clicks[1].px, state.clicks[1].py],
+          plane: elPlaneSelect.value,
+          known_meters: known,
+        }),
+      });
+      applySceneUpdate(body, false);
+      setStatus(`Calibrated metric scale to ${body.scale.toFixed(4)}x (${known.toFixed(2)} m span).`);
+    } catch (err) {
+      setStatus(err.message || 'Calibration failed.', true);
+    }
+  });
+
+  // --- UI Update from Server Response ---
+  function applySceneUpdate(data, reloadPhoto = true) {
+    state.sessionId = data.session_id;
+    state.scene = data;
+
+    elBtnAddCand.disabled = false;
+    elBtnAddDoor.disabled = false;
+    elBtnComp.disabled = false;
+    elBtnGlb.href = `/api/session/${data.session_id}/export/glb`;
+    elBtnGlb.setAttribute('aria-disabled', 'false');
+    elBtnSvg.href = `/api/session/${data.session_id}/export/svg`;
+    elBtnSvg.setAttribute('aria-disabled', 'false');
+
+    elScaleBadge.textContent = `Scale: ${data.scale.toFixed(4)}x (${data.calibration?.mode || 'uncalibrated'})`;
+    elStripCounts.textContent = `${data.boxes.length} box(es) | ${data.walls.length} wall(s) | ${data.door_swings.length} door(s)`;
+
+    if (reloadPhoto) {
+      elViewSelect.innerHTML = '';
+      elCompView.innerHTML = '';
+      (data.photos || []).forEach((p, idx) => {
+        const opt = new Option(`${idx + 1}: ${p.name}`, String(idx));
+        elViewSelect.add(opt);
+        elCompView.add(new Option(`${idx + 1}: ${p.name}`, String(idx)));
+      });
+      if (data.photos && data.photos.length) {
+        loadPhotoIntoCanvas(0);
+      }
+    } else {
+      drawCalibrationCanvas();
+    }
+
+    // Alerts
+    elAlertsList.innerHTML = '';
+    if (!data.alerts || data.alerts.length === 0) {
+      const ok = document.createElement('div');
+      ok.className = 'alert-card green';
+      ok.textContent = 'All placed furniture clears walkways (>= 0.60 m) and door swings.';
+      elAlertsList.appendChild(ok);
+    } else {
+      for (const a of data.alerts) {
+        const card = document.createElement('div');
+        card.className = `alert-card ${a.severity}`;
+        card.textContent = a.message;
+        elAlertsList.appendChild(card);
+      }
+    }
+
+    // Objects list
+    elObjectsList.innerHTML = '';
+    for (const b of data.boxes || []) {
+      const li = document.createElement('li');
+      const span = document.createElement('span');
+      span.textContent = `${b.label} [${b.kind}] ${b.size[0].toFixed(2)}×${b.size[2].toFixed(2)}×${b.size[1].toFixed(2)} m`;
+      li.appendChild(span);
+
+      if (b.kind === 'candidate') {
+        const del = document.createElement('button');
+        del.type = 'button';
+        del.textContent = 'Remove';
+        del.addEventListener('click', async () => {
+          try {
+            const body = await apiJson(`/api/session/${state.sessionId}/candidates/${b.id}`, { method: 'DELETE' });
+            applySceneUpdate(body, false);
+          } catch (err) {
+            setStatus(err.message || 'Failed to remove candidate.', true);
+          }
+        });
+        li.appendChild(del);
+      } else {
+        const calBtn = document.createElement('button');
+        calBtn.type = 'button';
+        calBtn.textContent = 'Calibrate';
+        calBtn.addEventListener('click', async () => {
+          const known = parseFloat(elSpanMeters.value);
+          if (!Number.isFinite(known) || known <= 0) {
+            setStatus('Enter a valid positive known span in meters.', true);
+            return;
+          }
+          try {
+            const body = await apiJson(`/api/session/${state.sessionId}/calibrate`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ mode: 'box_edge', box_id: b.id, known_meters: known }),
+            });
+            applySceneUpdate(body, false);
+            setStatus(`Calibrated using ${b.label} span = ${known.toFixed(2)} m (scale ${body.scale.toFixed(4)}x).`);
+          } catch (err) {
+            setStatus(err.message || 'Calibration failed.', true);
+          }
+        });
+        li.appendChild(calBtn);
+      }
+      elObjectsList.appendChild(li);
+    }
+
+    for (const d of data.door_swings || []) {
+      const li = document.createElement('li');
+      const span = document.createElement('span');
+      span.textContent = `${d.label} [door] R=${d.radius_m.toFixed(2)} m`;
+      li.appendChild(span);
+      const del = document.createElement('button');
+      del.type = 'button';
+      del.textContent = 'Remove';
+      del.addEventListener('click', async () => {
+        try {
+          const body = await apiJson(`/api/session/${state.sessionId}/doors/${d.id}`, { method: 'DELETE' });
+          applySceneUpdate(body, false);
+        } catch (err) {
+          setStatus(err.message || 'Failed to remove door swing.', true);
+        }
+      });
+      li.appendChild(del);
+      elObjectsList.appendChild(li);
+    }
+
+    renderThreeScene(data);
+  }
+
+  // --- File Dropzone & Upload ---
+  let selectedFiles = [];
+  function handleFiles(fileList) {
+    selectedFiles = Array.from(fileList).slice(0, 4);
+    elFileSummary.textContent = selectedFiles.length
+      ? `${selectedFiles.length} photo(s): ${selectedFiles.map((f) => f.name).join(', ')}`
+      : 'No files selected.';
+  }
+  elDrop.addEventListener('click', () => elFileInput.click());
+  elDrop.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      elFileInput.click();
+    }
+  });
+  elDrop.addEventListener('dragover', (e) => { e.preventDefault(); elDrop.classList.add('dragover'); });
+  elDrop.addEventListener('dragleave', () => elDrop.classList.remove('dragover'));
+  elDrop.addEventListener('drop', (e) => {
+    e.preventDefault();
+    elDrop.classList.remove('dragover');
+    handleFiles(e.dataTransfer.files);
+  });
+  elFileInput.addEventListener('change', () => handleFiles(elFileInput.files));
+
+  elScanForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (!selectedFiles.length) {
+      setStatus('Select 1 to 4 room photos before scanning.', true);
+      return;
+    }
+    const fd = new FormData();
+    for (const f of selectedFiles) fd.append('files', f);
+    fd.append('categories', document.getElementById('categories-input').value);
+    const hf = document.getElementById('hfov-input').value.trim();
+    const vf = document.getElementById('vfov-input').value.trim();
+    if (hf) fd.append('hfov_override', hf);
+    if (vf) fd.append('vfov_override', vf);
+
+    elBtnScan.disabled = true;
+    setStatus('Running Molmo3-4B 3D grounding, floor normals, and segmentation masks...');
+    try {
+      const body = await apiJson('/api/analyze', { method: 'POST', body: fd });
+      applySceneUpdate(body, true);
+      setStatus(`Scan complete: lifted ${body.boxes.length} 3D box(es) across ${body.photos.length} angle(s).`);
+    } catch (err) {
+      setStatus(err.message || 'Room scan failed.', true);
+    } finally {
+      elBtnScan.disabled = false;
+    }
+  });
+
+  elViewSelect.addEventListener('change', () => {
+    loadPhotoIntoCanvas(parseInt(elViewSelect.value, 10) || 0);
+  });
+
+  // --- Candidate & Door Forms ---
+  elCandPreset.addEventListener('change', () => {
+    const [lbl, w, d, h] = elCandPreset.value.split(',');
+    document.getElementById('cand-label').value = lbl;
+    document.getElementById('cand-w').value = w;
+    document.getElementById('cand-d').value = d;
+    document.getElementById('cand-h').value = h;
+  });
+
+  async function saveCandidate(payload) {
+    try {
+      const body = await apiJson(`/api/session/${state.sessionId}/candidates`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      applySceneUpdate(body, false);
+    } catch (err) {
+      setStatus(err.message || 'Candidate update failed.', true);
+    }
+  }
+
+  elCandForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (!state.sessionId) return;
+    await saveCandidate({
+      label: document.getElementById('cand-label').value,
+      width_m: parseFloat(document.getElementById('cand-w').value) / 100,
+      depth_m: parseFloat(document.getElementById('cand-d').value) / 100,
+      height_m: parseFloat(document.getElementById('cand-h').value) / 100,
+      center_xz: [
+        parseFloat(document.getElementById('cand-x').value),
+        parseFloat(document.getElementById('cand-z').value),
+      ],
+      yaw_deg: parseFloat(document.getElementById('cand-yaw').value),
+    });
+  });
+
+  elDoorForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (!state.sessionId) return;
+    try {
+      const body = await apiJson(`/api/session/${state.sessionId}/doors`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          id: 'door_manual',
+          label: 'Door Swing',
+          hinge_xz: [
+            parseFloat(document.getElementById('door-hx').value),
+            parseFloat(document.getElementById('door-hz').value),
+          ],
+          radius_m: parseFloat(document.getElementById('door-radius').value) / 100,
+          start_angle_deg: parseFloat(document.getElementById('door-start').value),
+          sweep_deg: parseFloat(document.getElementById('door-sweep').value),
+        }),
+      });
+      applySceneUpdate(body, false);
+    } catch (err) {
+      setStatus(err.message || 'Door update failed.', true);
+    }
+  });
+
+  // --- Viewport Buttons & Composite Dialog ---
+  document.getElementById('btn-reset-cam').addEventListener('click', () => {
+    camera.position.set(2.8, 3.0, 2.2);
+    controls.target.set(0, 0.5, -2.0);
+    controls.update();
+  });
+  document.getElementById('btn-top-view').addEventListener('click', () => {
+    camera.position.set(0, 6.8, -1.99);
+    controls.target.set(0, 0, -2.0);
+    controls.update();
+  });
+  document.getElementById('btn-toggle-walls').addEventListener('click', (e) => {
+    state.showWalls = !state.showWalls;
+    e.currentTarget.setAttribute('aria-pressed', String(state.showWalls));
+    e.currentTarget.textContent = `Walls: ${state.showWalls ? 'On' : 'Off'}`;
+    if (state.scene) renderThreeScene(state.scene);
+  });
+
+  function refreshCompositePreview() {
+    if (!state.sessionId) return;
+    const v = parseInt(elCompView.value, 10) || 0;
+    elCompImg.src = `/api/session/${state.sessionId}/preview/composite/${v}?t=${Date.now()}`;
+  }
+  elBtnComp.addEventListener('click', () => {
+    refreshCompositePreview();
+    elDialog.showModal();
+  });
+  elCompView.addEventListener('change', refreshCompositePreview);
+  document.getElementById('btn-close-dialog').addEventListener('click', () => elDialog.close());
+
+  // --- Initial Health Check ---
+  fetch('/api/health').then((r) => r.json()).then((h) => {
+    elHealth.textContent = h.cuda ? `GPU: ${h.gpu}` : 'CPU Mode';
+    elHealth.classList.add(h.cuda ? 'green' : 'amber');
+  }).catch(() => {
+    elHealth.textContent = 'Server offline';
+    elHealth.classList.add('red');
+  });
+</script>
+</body>
+</html>

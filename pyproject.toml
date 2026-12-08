@@ -1,0 +1,75 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "roomscale"
+dynamic = ["version"]
+description = "Offline desktop room planner and 3D furniture clearance checker powered by Molmo3-4B."
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "Booyaka101" }]
+requires-python = ">=3.11"
+keywords = [
+    "room-planner",
+    "3d-layout",
+    "molmo3",
+    "computer-vision",
+    "spatial-grounding",
+    "floorplan",
+    "glb",
+    "trimesh",
+    "threejs",
+]
+classifiers = [
+    "Development Status :: 5 - Production/Stable",
+    "Environment :: Console",
+    "Environment :: Web Environment",
+    "Intended Audience :: End Users/Desktop",
+    "Operating System :: Microsoft :: Windows",
+    "Operating System :: POSIX :: Linux",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Multimedia :: Graphics :: 3D Modeling",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+]
+dependencies = [
+    "torch>=2.6",
+    "transformers>=5.5.3",
+    "accelerate>=1.0",
+    "av>=14.0",
+    "pillow>=11.0",
+    "pillow-heif>=0.21",
+    "numpy>=2.0",
+    "scipy>=1.14",
+    "trimesh>=4.5",
+    "fastapi>=0.111",
+    "uvicorn>=0.36",
+    "python-multipart>=0.0.9",
+]
+
+[project.optional-dependencies]
+test = ["pytest>=8", "httpx>=0.27"]
+
+[project.scripts]
+roomscale = "roomscale.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/Booyaka101/roomscale"
+Repository = "https://github.com/Booyaka101/roomscale"
+Issues = "https://github.com/Booyaka101/roomscale/issues"
+
+[tool.setuptools.dynamic]
+version = { attr = "roomscale.__version__" }
+
+[tool.setuptools.packages.find]
+where = ["src"]
+include = ["roomscale*"]
+
+[tool.setuptools.package-data]
+"roomscale" = ["static/*", "static/vendor/*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

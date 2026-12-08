@@ -1,0 +1,24 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+*.egg-info/
+.eggs/
+build/
+dist/
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# RoomScale local runtime outputs & caches
+out/
+runs/
+*.glb
+*.svg
+!tests/**/*.svg
+!docs/**/*.svg
+.DS_Store
+Thumbs.db
