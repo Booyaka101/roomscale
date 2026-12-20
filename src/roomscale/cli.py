@@ -15,14 +15,21 @@ from . import __version__
 from .exif_fov import ImageLoadError
 from .exporter import export_glb_bytes, export_svg, render_occlusion_composite
 from .geometry import (
+    DEFAULT_CEILING_HEIGHT_M,
     Box3D,
+    CameraPose,
+    DeliveryPose,
     DoorSwing,
     WallPlane,
+    build_roomtwin_config,
     calibrate_scale,
     evaluate_clearances,
+    export_roomtwin_yaml,
     make_candidate_box,
     measure_pixel_span_3d,
+    plan_delivery_path,
     scale_scene_elements,
+    serialize_roomtwin_yaml,
 )
 from .molmo_client import (
     DEFAULT_CATEGORIES,
@@ -283,6 +290,21 @@ def run_scan_command(args: argparse.Namespace) -> int:
         export_svg(all_boxes, walls, door_swings, poses, alerts, scale_factor=scale),
         encoding="utf-8",
     )
+    if args.roomtwin_splat:
+        try:
+            rt_yaml = export_roomtwin_yaml(
+                boxes=all_boxes,
+                walls=walls,
+                camera_poses=poses,
+                scale=scale,
+                splat=args.roomtwin_splat,
+                calibration_meta=calibration,
+                coordinate_frame=args.roomtwin_frame,
+            )
+        except ValueError as exc:
+            print(f"RoomTwin export error: {exc}", file=sys.stderr)
+            return 1
+        (out_dir / "roomtwin.yaml").write_text(rt_yaml, encoding="utf-8")
 
     composite_paths: list[str] = []
     if candidates:
@@ -355,13 +377,188 @@ def build_parser() -> argparse.ArgumentParser:
         help="Override/add door swing radius in cm/m or 'hx,hz,radius_m,start_deg,sweep_deg'.",
     )
     scan_p.add_argument("--json", action="store_true", help="Print JSON summary to stdout.")
+    scan_p.add_argument(
+        "--roomtwin-splat",
+        default=None,
+        help="Also emit roomtwin.yaml targeting this RoomTwin splat URL (e.g. /local/roomtwin/room.spz).",
+    )
+    scan_p.add_argument(
+        "--roomtwin-frame",
+        choices=("room", "capture"),
+        default="room",
+        help="Coordinate frame for exported RoomTwin YAML (default: room).",
+    )
+
+    rt_p = sub.add_parser("roomtwin", help="Export a RoomTwin-compatible YAML config from a RoomScale scene.json.")
+    rt_p.add_argument("scene_json", help="Path to RoomScale scene.json file.")
+    rt_p.add_argument("-o", "--output", default=None, help="Output YAML file path (prints to stdout if omitted).")
+    rt_p.add_argument("--splat", default="/local/roomtwin/room.spz", help="RoomTwin splat URL.")
+    rt_p.add_argument("--frame", choices=("room", "capture"), default="room", help="Coordinate frame (room or capture).")
+    rt_p.add_argument("--ceiling-cut", type=float, default=None, help="Override ceiling cut height.")
+    rt_p.add_argument("--include-candidates", action="store_true", help="Include candidate boxes as RoomTwin pins.")
+    rt_p.add_argument("--json", action="store_true", help="Print JSON payload {calibration, config, yaml} to stdout.")
+
+    deliv_p = sub.add_parser("deliver", help="Plan an SE(2)+tilt swept-volume furniture delivery clearance path.")
+    deliv_p.add_argument("scene_json", help="Path to RoomScale scene.json file.")
+    deliv_p.add_argument("--item", default=None, help="Furniture spec 'Label:WxDxH' (cm or m).")
+    deliv_p.add_argument("--candidate-id", default=None, help="Candidate box id inside scene.json.")
+    deliv_p.add_argument("--start", required=True, help="Start pose 'x,z[,yaw_deg]' in room meters.")
+    deliv_p.add_argument("--goal", default=None, help="Goal pose 'x,z[,yaw_deg]' (defaults to candidate pose).")
+    deliv_p.add_argument("--ceiling-height", type=float, default=DEFAULT_CEILING_HEIGHT_M, help="Ceiling height in meters.")
+    deliv_p.add_argument("--clearance", type=float, default=0.02, help="Minimum obstacle clearance margin in meters.")
+    deliv_p.add_argument("--no-tilt", action="store_true", help="Disable roll/pitch tilt maneuvers (flat SE(2) only).")
+    deliv_p.add_argument("--grid-step", type=float, default=0.15, help="XZ search grid step in meters.")
+    deliv_p.add_argument("--yaw-step", type=float, default=15.0, help="Yaw discretization step in degrees.")
+    deliv_p.add_argument("--include-doors", action="store_true", help="Treat door swings as obstacles.")
+    deliv_p.add_argument("--json", action="store_true", help="Print full JSON delivery result to stdout.")
 
     return parser
 
 
+def _load_scene_json(path_str: str) -> tuple[list[Box3D], list[WallPlane], list[CameraPose], list[DoorSwing], float, dict[str, Any]]:
+    raw_path = Path(path_str)
+    if not raw_path.is_file():
+        raise ValueError(f"Scene file not found: {path_str}")
+    payload = json.loads(raw_path.read_text(encoding="utf-8"))
+    boxes = [Box3D.from_dict(b) for b in payload.get("boxes", [])]
+    walls = [WallPlane.from_dict(w) for w in payload.get("walls", [])]
+    poses = [CameraPose.from_dict(p) for p in payload.get("camera_poses", [])]
+    swings = [DoorSwing.from_dict(d) for d in payload.get("door_swings", [])]
+    scale = float(payload.get("scale", 1.0))
+    calibration = dict(payload.get("calibration") or {"mode": "loaded", "scale": scale})
+    return boxes, walls, poses, swings, scale, calibration
+
+
+def _parse_pose_spec(spec: str) -> DeliveryPose:
+    parts = [float(p.strip()) for p in spec.split(",") if p.strip()]
+    if len(parts) not in (2, 3):
+        raise ValueError(f"Pose {spec!r} must be 'x,z' or 'x,z,yaw_deg'.")
+    return DeliveryPose(x=parts[0], z=parts[1], yaw_deg=parts[2] if len(parts) == 3 else 0.0)
+
+
+def run_roomtwin_command(args: argparse.Namespace) -> int:
+    """Export RoomTwin-compatible metric calibration and YAML config from a saved scene.json."""
+    try:
+        boxes, walls, poses, _, scale, calibration = _load_scene_json(args.scene_json)
+        config, calib = build_roomtwin_config(
+            boxes=boxes,
+            walls=walls,
+            camera_poses=poses,
+            scale=scale,
+            splat=args.splat,
+            calibration_meta=calibration,
+            coordinate_frame=args.frame,
+            ceiling_cut=args.ceiling_cut,
+            include_candidates=args.include_candidates,
+        )
+        yaml_text = serialize_roomtwin_yaml(config, calib)
+    except (ValueError, KeyError, json.JSONDecodeError) as exc:
+        print(f"RoomTwin export error: {exc}", file=sys.stderr)
+        return 1
+
+    if args.output:
+        out_path = Path(args.output)
+        out_path.parent.mkdir(parents=True, exist_ok=True)
+        out_path.write_text(yaml_text, encoding="utf-8")
+
+    if args.json:
+        print(json.dumps({"calibration": calib.to_dict(), "config": config, "yaml": yaml_text}, indent=2))
+    elif not args.output:
+        print(yaml_text, end="")
+    else:
+        print(
+            f"Exported RoomTwin config to {args.output} "
+            f"({len(config['lights'])} light(s), {len(config['pins'])} pin(s), {len(config['views'])} view(s))."
+        )
+    return 0
+
+
+def run_deliver_command(args: argparse.Namespace) -> int:
+    """Plan an SE(2)+tilt swept-volume delivery clearance path from a saved scene.json."""
+    try:
+        boxes, walls, _, swings, _, _ = _load_scene_json(args.scene_json)
+        start_pose = _parse_pose_spec(args.start)
+        exclude_ids: list[str] = []
+        if args.candidate_id:
+            cand = next((b for b in boxes if b.id == args.candidate_id), None)
+            if cand is None:
+                raise ValueError(f"Candidate {args.candidate_id!r} not found in scene.")
+            exclude_ids.append(cand.id)
+            width_m, height_m, depth_m = float(cand.size[0]), float(cand.size[1]), float(cand.size[2])
+            if args.goal:
+                goal_pose = _parse_pose_spec(args.goal)
+            else:
+                R_c = np.asarray(cand.rotation, dtype=np.float64)
+                yaw_c = math.degrees(math.atan2(-R_c[2, 0], R_c[0, 0]))
+                goal_pose = DeliveryPose(x=float(cand.center[0]), z=float(cand.center[2]), yaw_deg=yaw_c)
+        elif args.item:
+            if not args.goal:
+                raise ValueError("--goal is required when using --item.")
+            item_box = _parse_candidate_spec(args.item, 0)
+            width_m, height_m, depth_m = float(item_box.size[0]), float(item_box.size[1]), float(item_box.size[2])
+            goal_pose = _parse_pose_spec(args.goal)
+        else:
+            raise ValueError("Provide either --item 'Label:WxDxH' or --candidate-id.")
+
+        result = plan_delivery_path(
+            width_m=width_m,
+            depth_m=depth_m,
+            height_m=height_m,
+            start=start_pose,
+            goal=goal_pose,
+            boxes=boxes,
+            walls=walls,
+            door_swings=swings,
+            exclude_ids=exclude_ids,
+            ceiling_height_m=args.ceiling_height,
+            clearance_margin_m=args.clearance,
+            allow_tilt=not args.no_tilt,
+            grid_step_m=args.grid_step,
+            yaw_step_deg=args.yaw_step,
+            include_door_swings=args.include_doors,
+        )
+    except (ValueError, KeyError, json.JSONDecodeError) as exc:
+        print(f"Delivery path error: {exc}", file=sys.stderr)
+        return 1
+
+    if args.json:
+        print(json.dumps(result.to_dict(), indent=2))
+    elif result.reachable:
+        tilt_note = f"requires tilt up to {result.max_tilt_deg:.0f} deg" if result.requires_tilt else "upright (no tilt)"
+        print(
+            f"Delivery path FOUND ({tilt_note}): {len(result.waypoints)} waypoint(s), "
+            f"length {result.path_length_m:.2f} m, min clearance {result.min_clearance_m:.2f} m."
+        )
+    else:
+        reason = (result.bottleneck or {}).get("reason", "path_blocked")
+        target = (result.bottleneck or {}).get("target_label", "obstacle")
+        print(f"Delivery path BLOCKED ({reason}: {target}).")
+    return 0 if result.reachable else 2
+
+
+def _normalize_coord_args(argv: Sequence[str] | None) -> list[str] | None:
+    """Allow negative coordinate pairs like `--start -0.3,-0.4` without argparse mistaking them for flags."""
+    if argv is None:
+        return None
+    out: list[str] = []
+    it = iter(argv)
+    for tok in it:
+        if tok in ("--start", "--goal"):
+            nxt = next(it, None)
+            if nxt is not None and nxt.startswith("-") and len(nxt) > 1 and (nxt[1].isdigit() or nxt[1] == "."):
+                out.append(f"{tok}={nxt}")
+            else:
+                out.append(tok)
+                if nxt is not None:
+                    out.append(nxt)
+        else:
+            out.append(tok)
+    return out
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     parser = build_parser()
-    args = parser.parse_args(argv)
+    args = parser.parse_args(_normalize_coord_args(argv))
     if args.command == "serve":
         from .server import run_server
 
@@ -375,6 +572,10 @@ def main(argv: Sequence[str] | None = None) -> int:
         return 0
     if args.command == "scan":
         return run_scan_command(args)
+    if args.command == "roomtwin":
+        return run_roomtwin_command(args)
+    if args.command == "deliver":
+        return run_deliver_command(args)
     return 1
 
 

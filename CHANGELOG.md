@@ -2,6 +2,13 @@
 
 All notable changes to RoomScale are documented in this file.
 
+## [1.1.0] - 2026-12-20
+
+### Added
+- `roomscale.geometry` & `roomscale.exporter`: RoomTwin-compatible metric calibration bridge (`RoomTwinCalibration`, `compute_roomtwin_calibration`, `build_roomtwin_config`, `serialize_roomtwin_yaml`, `export_roomtwin_yaml`) supporting both leveled metric `room` and raw view-0 `capture` frames, Home Assistant `lights` (including elongated capsule fixtures) and `pins` mapping, camera presets, and strict RoomTwin `parseConfig()` schema compliance with zero new runtime dependencies.
+- `roomscale.geometry`: SE(2) + tilt swept-volume furniture delivery clearance pathfinder (`DeliveryPose`, `DeliveryPathResult`, `make_tilted_box`, `wall_to_box3d`, `obb_separation_3d`, `interpolate_delivery_poses`, `swept_volume_clear`, `plan_delivery_path`) using exact 15-axis 3D OBB SAT separation and lazy swept-volume A* with ceiling-height enforcement and structured bottleneck diagnostics.
+- `roomscale.cli`, `roomscale.server`, & Web UI: added `roomscale roomtwin`, `roomscale deliver`, `roomscale scan --roomtwin-splat`, FastAPI endpoints `/api/session/{sid}/export/roomtwin`, `/api/session/{sid}/export/roomtwin.yaml`, and `/api/session/{sid}/delivery-path`, plus a `Download roomtwin.yaml` link in the export bar.
+
 ## [1.0.0] - 2026-12-08
 
 ### Added

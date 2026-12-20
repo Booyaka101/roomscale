@@ -22,17 +22,22 @@ from . import __version__
 from .exif_fov import ImageLoadError, PhotoInfo
 from .exporter import export_glb_bytes, export_svg, render_occlusion_composite
 from .geometry import (
+    DEFAULT_CEILING_HEIGHT_M,
     DEFAULT_DOOR_HEIGHT_M,
     Box3D,
     CameraIntrinsics,
     CameraPose,
+    DeliveryPose,
     DoorSwing,
     WallPlane,
+    build_roomtwin_config,
     calibrate_scale,
     evaluate_clearances,
     make_candidate_box,
     measure_pixel_span_3d,
+    plan_delivery_path,
     scale_scene_elements,
+    serialize_roomtwin_yaml,
 )
 from .molmo_client import (
     DEFAULT_CATEGORIES,
@@ -72,6 +77,23 @@ class DoorSwingRequest(BaseModel):
     radius_m: float = Field(gt=0.1, le=3.0, default=0.85)
     start_angle_deg: float = 0.0
     sweep_deg: float = Field(ge=-360.0, le=360.0, default=90.0)
+
+
+class DeliveryPathRequest(BaseModel):
+    candidate_id: str | None = None
+    width_m: float | None = Field(default=None, gt=0.01, le=20.0)
+    depth_m: float | None = Field(default=None, gt=0.01, le=20.0)
+    height_m: float | None = Field(default=None, gt=0.01, le=10.0)
+    start_xz: list[float] = Field(min_length=2, max_length=2)
+    start_yaw_deg: float = 0.0
+    goal_xz: list[float] | None = Field(default=None, min_length=2, max_length=2)
+    goal_yaw_deg: float | None = None
+    ceiling_height_m: float = Field(default=DEFAULT_CEILING_HEIGHT_M, gt=0.5, le=15.0)
+    clearance_margin_m: float = Field(default=0.02, ge=0.0, le=1.0)
+    allow_tilt: bool = True
+    grid_step_m: float = Field(default=0.15, gt=0.02, le=1.0)
+    yaw_step_deg: float = Field(default=15.0, gt=1.0, le=90.0)
+    include_door_swings: bool = False
 
 
 @dataclass
@@ -472,6 +494,113 @@ def create_app(molmo_client: Molmo3Client | None = None) -> FastAPI:
             media_type="image/svg+xml",
             headers={"Content-Disposition": 'attachment; filename="floorplan.svg"'},
         )
+
+    def _build_session_roomtwin(
+        sid: str,
+        splat: str,
+        frame: str,
+        include_candidates: bool,
+        ceiling_cut: float | None,
+    ) -> tuple[dict[str, Any], Any, str]:
+        session = _session_or_404(app, sid)
+        existing, walls, poses, _ = session.scaled_state()
+        all_boxes = existing + session.candidates
+        try:
+            config, calib = build_roomtwin_config(
+                boxes=all_boxes,
+                walls=walls,
+                camera_poses=poses,
+                scale=session.scale,
+                splat=splat,
+                calibration_meta=session.calibration,
+                coordinate_frame=frame,
+                ceiling_cut=ceiling_cut,
+                include_candidates=include_candidates,
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        return config, calib, serialize_roomtwin_yaml(config, calib)
+
+    @app.get("/api/session/{sid}/export/roomtwin")
+    def export_roomtwin_json(
+        sid: str,
+        splat: str = "/local/roomtwin/room.spz",
+        frame: str = "room",
+        include_candidates: bool = False,
+        ceiling_cut: float | None = None,
+    ) -> JSONResponse:
+        config, calib, yaml_text = _build_session_roomtwin(sid, splat, frame, include_candidates, ceiling_cut)
+        return JSONResponse({"calibration": calib.to_dict(), "config": config, "yaml": yaml_text})
+
+    @app.get("/api/session/{sid}/export/roomtwin.yaml")
+    def download_roomtwin_yaml(
+        sid: str,
+        splat: str = "/local/roomtwin/room.spz",
+        frame: str = "room",
+        include_candidates: bool = False,
+        ceiling_cut: float | None = None,
+    ) -> Response:
+        _, _, yaml_text = _build_session_roomtwin(sid, splat, frame, include_candidates, ceiling_cut)
+        return Response(
+            content=yaml_text.encode("utf-8"),
+            media_type="text/yaml; charset=utf-8",
+            headers={"Content-Disposition": 'attachment; filename="roomtwin.yaml"'},
+        )
+
+    @app.post("/api/session/{sid}/delivery-path")
+    def compute_delivery_path(sid: str, req: DeliveryPathRequest) -> JSONResponse:
+        session = _session_or_404(app, sid)
+        existing, walls, _, swings = session.scaled_state()
+        exclude_ids: list[str] = []
+        width_m, depth_m, height_m = req.width_m, req.depth_m, req.height_m
+        goal_xz = req.goal_xz
+        goal_yaw = req.goal_yaw_deg
+
+        if req.candidate_id is not None:
+            cand = next((b for b in session.candidates if b.id == req.candidate_id), None)
+            if cand is None:
+                raise HTTPException(status_code=404, detail=f"Candidate {req.candidate_id!r} not found.")
+            exclude_ids.append(cand.id)
+            width_m = width_m or float(cand.size[0])
+            height_m = height_m or float(cand.size[1])
+            depth_m = depth_m or float(cand.size[2])
+            if goal_xz is None:
+                goal_xz = [float(cand.center[0]), float(cand.center[2])]
+            if goal_yaw is None:
+                R_c = np.asarray(cand.rotation, dtype=np.float64)
+                goal_yaw = math.degrees(math.atan2(-R_c[2, 0], R_c[0, 0]))
+
+        if width_m is None or depth_m is None or height_m is None:
+            raise HTTPException(
+                status_code=400,
+                detail="Provide candidate_id or explicit width_m, depth_m, and height_m.",
+            )
+        if goal_xz is None:
+            raise HTTPException(status_code=400, detail="Provide goal_xz or candidate_id.")
+
+        start_pose = DeliveryPose(x=req.start_xz[0], z=req.start_xz[1], yaw_deg=req.start_yaw_deg)
+        goal_pose = DeliveryPose(x=goal_xz[0], z=goal_xz[1], yaw_deg=goal_yaw or 0.0)
+        try:
+            result = plan_delivery_path(
+                width_m=width_m,
+                depth_m=depth_m,
+                height_m=height_m,
+                start=start_pose,
+                goal=goal_pose,
+                boxes=existing + [b for b in session.candidates if b.id not in exclude_ids],
+                walls=walls,
+                door_swings=swings,
+                exclude_ids=exclude_ids,
+                ceiling_height_m=req.ceiling_height_m,
+                clearance_margin_m=req.clearance_margin_m,
+                allow_tilt=req.allow_tilt,
+                grid_step_m=req.grid_step_m,
+                yaw_step_deg=req.yaw_step_deg,
+                include_door_swings=req.include_door_swings,
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        return JSONResponse(result.to_dict())
 
     @app.get("/api/session/{sid}/preview/composite/{view_index}")
     def preview_composite(sid: str, view_index: int) -> Response:

@@ -383,6 +383,7 @@
       <button type="button" id="btn-composite" disabled>Preview 2D Composite</button>
       <a class="btn" id="btn-glb" href="#" download="room.glb" aria-disabled="true">Download room.glb</a>
       <a class="btn" id="btn-svg" href="#" download="floorplan.svg" aria-disabled="true">Download floorplan.svg</a>
+      <a class="btn" id="btn-roomtwin" href="#" download="roomtwin.yaml" aria-disabled="true">Download roomtwin.yaml</a>
     </div>
   </header>
 
@@ -628,6 +629,7 @@
   const elObjectsList = document.getElementById('objects-list');
   const elBtnGlb = document.getElementById('btn-glb');
   const elBtnSvg = document.getElementById('btn-svg');
+  const elBtnRoomTwin = document.getElementById('btn-roomtwin');
   const elBtnComp = document.getElementById('btn-composite');
   const elDialog = document.getElementById('composite-dialog');
   const elCompImg = document.getElementById('composite-img');
@@ -654,7 +656,7 @@
     return body;
   }
 
-  for (const link of [elBtnGlb, elBtnSvg]) {
+  for (const link of [elBtnGlb, elBtnSvg, elBtnRoomTwin]) {
     link.addEventListener('click', (e) => {
       if (link.getAttribute('aria-disabled') === 'true') e.preventDefault();
     });
@@ -1051,6 +1053,8 @@
     elBtnGlb.setAttribute('aria-disabled', 'false');
     elBtnSvg.href = `/api/session/${data.session_id}/export/svg`;
     elBtnSvg.setAttribute('aria-disabled', 'false');
+    elBtnRoomTwin.href = `/api/session/${data.session_id}/export/roomtwin.yaml`;
+    elBtnRoomTwin.setAttribute('aria-disabled', 'false');
 
     elScaleBadge.textContent = `Scale: ${data.scale.toFixed(4)}x (${data.calibration?.mode || 'uncalibrated'})`;
     elStripCounts.textContent = `${data.boxes.length} box(es) | ${data.walls.length} wall(s) | ${data.door_swings.length} door(s)`;
