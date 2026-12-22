@@ -1,0 +1,68 @@
+{
+  "title": "RoomScale",
+  "repo_slug": "roomscale",
+  "category": "3D VISION / LOCAL",
+  "meta_right": "v1.1.0 · PYTHON / MOLMO3 · MIT",
+  "tagline": "Offline desktop room planner and 3D furniture clearance checker powered by Molmo3-4B.",
+  "schematic": "cad",
+  "status": "ok",
+  "metrics": [
+    ["MODEL", "Molmo3-4B bf16"],
+    ["INPUT", "1-4 Photos (EXIF)"],
+    ["EXPORTS", "GLB / SVG / YAML"],
+    ["CLEARANCE", "0.60 m (±5 cm)"]
+  ],
+  "buttons": [
+    {"label": "QUICK START", "primary": true},
+    {"label": "RELEASE v1.1.0"},
+    {"label": "PYPI PACKAGE"}
+  ],
+  "pipeline": [
+    {
+      "title": "Ingest",
+      "lines": ["1-4 room photos", "EXIF / HEIC FOV"]
+    },
+    {
+      "title": "Ground 3D",
+      "lines": ["Molmo3-4B bf16", "Boxes, walls, masks"],
+      "accent": true
+    },
+    {
+      "title": "Calibrate",
+      "lines": ["Floor R_floor level", "2-click metric span"]
+    },
+    {
+      "title": "Check",
+      "lines": ["OBB + door swings", "SE(2)+tilt delivery"]
+    },
+    {
+      "title": "Export",
+      "lines": ["room.glb & .svg", "roomtwin.yaml"]
+    }
+  ],
+  "telemetry_chart": {
+    "subtitle": "RTX 4090 24 GB / VERIFIED SCANS",
+    "rows": [
+      {"label": "living_room.jpg (1 view)", "pct": 0.73, "value": "11 boxes / 1 wall", "tone": "accent"},
+      {"label": "room_angle1+2 (2 views)", "pct": 1.0, "value": "15 boxes / 4 walls", "tone": "forest"},
+      {"label": "Walkway threshold", "pct": 0.60, "value": "0.60 m (±5 cm)", "tone": "neutral"},
+      {"label": "VRAM requirement", "pct": 0.67, "value": "16 GB min (24 GB test)", "tone": "neutral"}
+    ]
+  },
+  "demo": {
+    "title": "roomscale · powershell",
+    "lines": [
+      {"kind": "cmd", "text": "roomscale scan examples/living_room.jpg --calibrate-box sofa --span-meters 2.00 -o out_living"},
+      {"kind": "dim", "text": "[roomscale] Analyzing photo 1/1: living_room.jpg (FOV 69.0x54.5 deg)"},
+      {"kind": "ok", "text": "RoomScale scan complete (1 view(s))"},
+      {"kind": "out", "text": "  Scale: 1.1299x (box_edge)"},
+      {"kind": "out", "text": "  Detected boxes (11): shelf x3, cabinet, sofa x2, chair, table x4"},
+      {"kind": "out", "text": "  Walls: 1 | Door swings: 1"},
+      {"kind": "ok", "text": "  Exported: out_living/scene.json, out_living/room.glb, out_living/floorplan.svg"}
+    ]
+  },
+  "telemetry": {
+    "github_release": true,
+    "pypi": "roomscale"
+  }
+}
