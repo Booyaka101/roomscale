@@ -2,6 +2,19 @@
 
 All notable changes to RoomScale are documented in this file.
 
+## [1.2.0] - 2027-01-01
+
+### Added
+- Web UI (`roomscale.static`): added a collapsible `4. Delivery Clearance Path` panel wired to `POST /api/session/{sid}/delivery-path` with candidate or custom `W/D/H` targeting, `Use Doorway` quick-fill from the first door hinge, optional goal override, ceiling height, `Allow Tilt`, `Include Door Swings`, 3D swept path polyline, translucent swept footprint hull, blocked bottleneck marker, and a `Step Pose 0..N` range scrubber animating a tilted wireframe ghost box.
+- Web UI (`roomscale.static`): replaced the hardcoded `roomtwin.yaml` link with an export options `<dialog>` exposing `splat`, `frame` (`room` or `capture`), `include_candidates`, and optional `ceiling_cut`, and added a `Load scene.json` topbar button wired to `POST /api/session/load`.
+- `roomscale.cli` & `roomscale.server`: added `--model` (default `allenai/Molmo3-4B`, enabling `allenai/Molmo3-8B`) to `roomscale serve`, forwarded into `Molmo3Client(model_id=model, max_crops=max_crops)`.
+
+### Fixed
+- Web UI (`roomscale.static`): generated unique `door_manual_<n>` IDs on manual door submits instead of overwriting `door_manual`, preserved fractional `yawDeg` on Three.js render/drag (displaying 1 decimal place in `#cand-yaw`), and aligned FOV override bounds to `5..165` degrees.
+- `roomscale.exif_fov`: aligned the VFOV-only override branch from `10..160` to `5..165` degrees to match the paired and HFOV-only branches.
+- `roomscale.geometry`: `plan_delivery_path()` now rejects non-zero `start.tilt_deg` when `allow_tilt=False` or `tilt_axis="none"`, and registers non-grid start tilts in `tilt_modes`, `tilt_adj`, and template precomputation so the first swept segment is validated from the true start pose.
+- `roomscale.molmo_client`: `Molmo3Client.load()` tries native `trust_remote_code=False` first on `transformers >= 5.26` (passing `max_crops` only when accepted by the processor) with fallback to `trust_remote_code=True` on non-OOM failures or older `transformers`, and `run_prompt()` inspects `post_process_grounding` before passing `intrinsics`.
+
 ## [1.1.0] - 2026-12-20
 
 ### Added
