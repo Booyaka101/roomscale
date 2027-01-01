@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import inspect
 import logging
 import re
 import threading
@@ -611,6 +612,36 @@ def assemble_room_scene(
     }
 
 
+def _transformers_supports_native_molmo3(version_str: str) -> bool:
+    """Return True when transformers >= 5.26 supports native Molmo3 without trust_remote_code."""
+    match = re.match(r"^\s*(\d+)\.(\d+)", str(version_str))
+    if not match:
+        return False
+    return (int(match.group(1)), int(match.group(2))) >= (5, 26)
+
+
+def _load_auto_processor(
+    auto_cls: Any,
+    model_id: str,
+    max_crops: int,
+    trust_remote_code: bool,
+) -> Any:
+    """Load AutoProcessor, passing max_crops only when supported by the processor."""
+    try:
+        return auto_cls.from_pretrained(
+            model_id,
+            trust_remote_code=trust_remote_code,
+            max_crops=max_crops,
+        )
+    except TypeError as exc:
+        if "max_crops" not in str(exc):
+            raise
+        return auto_cls.from_pretrained(
+            model_id,
+            trust_remote_code=trust_remote_code,
+        )
+
+
 class Molmo3Client:
     """Lazy-loading local HuggingFace Transformers runner for allenai/Molmo3-4B."""
 
@@ -640,6 +671,7 @@ class Molmo3Client:
                 return
             try:
                 import torch
+                import transformers
                 from transformers import AutoModelForImageTextToText, AutoProcessor
             except ImportError as exc:
                 raise MolmoError(
@@ -649,18 +681,39 @@ class Molmo3Client:
             target_device = self.device or ("cuda" if torch.cuda.is_available() else "cpu")
             dtype = torch.bfloat16 if target_device.startswith("cuda") else torch.float32
             LOGGER.info("Loading %s on %s (%s)...", self.model_id, target_device, dtype)
+            native_first = _transformers_supports_native_molmo3(getattr(transformers, "__version__", ""))
+            load_attempts = (False, True) if native_first else (True,)
             try:
-                processor = AutoProcessor.from_pretrained(
-                    self.model_id,
-                    trust_remote_code=True,
-                    max_crops=self.max_crops,
-                )
-                model = AutoModelForImageTextToText.from_pretrained(
-                    self.model_id,
-                    trust_remote_code=True,
-                    dtype=dtype,
-                )
-                model = model.to(target_device).eval()
+                processor = None
+                model = None
+                last_exc: Exception | None = None
+                for idx, trust_remote in enumerate(load_attempts):
+                    try:
+                        processor = _load_auto_processor(
+                            AutoProcessor,
+                            self.model_id,
+                            self.max_crops,
+                            trust_remote_code=trust_remote,
+                        )
+                        model = AutoModelForImageTextToText.from_pretrained(
+                            self.model_id,
+                            trust_remote_code=trust_remote,
+                            dtype=dtype,
+                        )
+                        model = model.to(target_device).eval()
+                        last_exc = None
+                        break
+                    except Exception as exc:
+                        last_exc = exc
+                        if "out of memory" in str(exc).lower() or idx == len(load_attempts) - 1:
+                            break
+                        LOGGER.warning(
+                            "Native loading failed for %s (%s); falling back to trust_remote_code=True.",
+                            self.model_id,
+                            exc,
+                        )
+                if last_exc is not None:
+                    raise last_exc
             except Exception as exc:
                 msg = str(exc)
                 if "out of memory" in msg.lower():
@@ -714,8 +767,16 @@ class Molmo3Client:
                     )
                 gen_ids = out.sequences[:, inputs["input_ids"].shape[1] :]
                 target_sizes = [[(im.height, im.width) for im in images]]
+                pp_kwargs: dict[str, Any] = {"target_sizes": target_sizes}
+                if intrinsics:
+                    try:
+                        params = inspect.signature(processor.post_process_grounding).parameters
+                    except (TypeError, ValueError):
+                        params = {}
+                    if "intrinsics" in params:
+                        pp_kwargs["intrinsics"] = list(intrinsics)
                 decoded = processor.post_process_grounding(
-                    gen_ids, out.grounding, inputs, target_sizes=target_sizes
+                    gen_ids, out.grounding, inputs, **pp_kwargs
                 )
                 return parse_grounding_output(decoded)
 

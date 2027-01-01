@@ -2349,6 +2349,13 @@ def plan_delivery_path(
 
     start_pose = _coerce_delivery_pose(start)
     goal_pose = _coerce_delivery_pose(goal)
+    if start_pose.tilt_deg > 1e-6:
+        if not allow_tilt:
+            raise ValueError("start pose has non-zero tilt_deg while allow_tilt=False.")
+        if start_pose.tilt_axis not in ("roll", "pitch"):
+            raise ValueError(
+                f"start pose tilt_axis must be 'roll' or 'pitch' when tilt_deg > 0, got {start_pose.tilt_axis!r}."
+            )
     obstacles = _build_delivery_obstacles(boxes, walls, exclude_ids=exclude_ids)
     active_doors = list(door_swings) if include_door_swings else []
 
@@ -2419,6 +2426,37 @@ def plan_delivery_path(
         clearance_margin_m=clearance_margin_m,
         elevation_m=start_pose.elevation_m,
     )
+    start_tilt_idx = -1
+    if start_pose.tilt_deg <= 1e-6 or start_pose.tilt_axis == "none":
+        start_tilt_idx = 0
+    else:
+        for idx, (ax, dg) in enumerate(tilt_modes):
+            if ax == start_pose.tilt_axis and abs(dg - start_pose.tilt_deg) < 1e-3:
+                start_tilt_idx = idx
+                break
+        if start_tilt_idx < 0:
+            start_tilt_idx = len(tilt_modes)
+            tilt_modes.append((start_pose.tilt_axis, float(start_pose.tilt_deg)))
+            # Connect the custom start tilt to its immediate bracketing modes on the same axis.
+            same_axis = sorted(
+                [(0.0, 0)]
+                + [
+                    (dg, idx)
+                    for idx, (ax, dg) in enumerate(tilt_modes)
+                    if ax == start_pose.tilt_axis and idx != start_tilt_idx
+                ]
+            )
+            lower_idx = max(
+                (i for ang, i in same_axis if ang < start_pose.tilt_deg),
+                key=lambda i: tilt_modes[i][1],
+                default=0,
+            )
+            higher = [i for ang, i in same_axis if ang > start_pose.tilt_deg]
+            neighbors = [lower_idx] + (higher[:1] if higher else [])
+            tilt_adj[start_tilt_idx] = neighbors
+            for nb in neighbors:
+                if start_tilt_idx not in tilt_adj[nb]:
+                    tilt_adj[nb].append(start_tilt_idx)
     n_yaws = max(4, int(round(360.0 / yaw_step_deg)))
     actual_yaw_step = 360.0 / n_yaws
     half_size = np.array([width_m * 0.5, height_m * 0.5, depth_m * 0.5], dtype=np.float64)
@@ -2493,11 +2531,6 @@ def plan_delivery_path(
         state_cache[st] = res
         return res
 
-    start_tilt_idx = 0
-    for idx, (ax, dg) in enumerate(tilt_modes):
-        if ax == start_pose.tilt_axis and abs(dg - start_pose.tilt_deg) < 1e-3:
-            start_tilt_idx = idx
-            break
     start_state = (0, 0, 0, start_tilt_idx)
 
     # Neighbor deltas: 8-connected XZ moves + in-place yaw rotations.

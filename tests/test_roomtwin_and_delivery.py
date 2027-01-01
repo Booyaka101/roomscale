@@ -519,3 +519,101 @@ def test_api_and_cli_roomtwin_export_and_delivery_path(tmp_path: Path, capsys: p
     )
     assert cli_main(["deliver", str(scene_file), "--start", "0,0"]) == 1
     assert cli_main(["roomtwin", str(tmp_path / "missing.json")]) == 1
+
+
+def test_delivery_path_custom_start_tilt_validation():
+    # allow_tilt=False must reject non-zero start tilt even on an open floor.
+    with pytest.raises(ValueError, match="allow_tilt=False"):
+        plan_delivery_path(
+            width_m=1.2,
+            depth_m=0.6,
+            height_m=0.8,
+            start=DeliveryPose(x=0.0, z=0.0, tilt_axis="roll", tilt_deg=25.0),
+            goal=DeliveryPose(x=0.0, z=-2.0),
+            allow_tilt=False,
+        )
+
+    with pytest.raises(ValueError, match="tilt_axis"):
+        plan_delivery_path(
+            width_m=1.2,
+            depth_m=0.6,
+            height_m=0.8,
+            start=DeliveryPose(x=0.0, z=0.0, tilt_axis="none", tilt_deg=25.0),
+            goal=DeliveryPose(x=0.0, z=-2.0),
+            allow_tilt=True,
+        )
+
+    # Non-grid start tilt (roll 25 deg) under a lintel forces A* pathfinding starting at 25 deg.
+    lintel = Box3D(
+        "lintel", "Low Lintel", [0.0, 1.95, -1.5], [4.0, 0.50, 0.20], np.eye(3).tolist(), kind="existing"
+    )
+    start = DeliveryPose(x=0.0, z=-0.3, yaw_deg=0.0, tilt_axis="roll", tilt_deg=25.0)
+    goal = DeliveryPose(x=0.0, z=-2.7, yaw_deg=0.0)
+    res = plan_delivery_path(
+        width_m=0.80,
+        depth_m=0.35,
+        height_m=1.80,
+        start=start,
+        goal=goal,
+        boxes=[lintel],
+        ceiling_height_m=2.50,
+        clearance_margin_m=0.02,
+        allow_tilt=True,
+        grid_step_m=0.20,
+        max_expansions=4000,
+    )
+    assert res.reachable is True
+    assert res.requires_tilt is True
+    assert res.waypoints[0].tilt_axis == "roll"
+    assert res.waypoints[0].tilt_deg == pytest.approx(25.0)
+    for a, b in zip(res.waypoints[:-1], res.waypoints[1:]):
+        ok, _, _ = swept_volume_clear(
+            a,
+            b,
+            width_m=0.80,
+            depth_m=0.35,
+            height_m=1.80,
+            boxes=[lintel],
+            ceiling_height_m=2.50,
+            clearance_margin_m=0.02,
+        )
+        assert ok is True
+
+
+def test_web_ui_delivery_roomtwin_and_session_load_controls():
+    app = create_app(molmo_client=Molmo3Client())
+    client = TestClient(app)
+    html = client.get("/").text
+
+    for element_id in (
+        'id="delivery-card"',
+        'id="deliv-target"',
+        'id="btn-deliv-use-door"',
+        'id="deliv-start-x"',
+        'id="deliv-start-z"',
+        'id="deliv-start-yaw"',
+        'id="deliv-goal-x"',
+        'id="deliv-ceiling"',
+        'id="deliv-allow-tilt"',
+        'id="deliv-include-doors"',
+        'id="btn-plan-delivery"',
+        'id="btn-clear-delivery"',
+        'id="deliv-pose-slider"',
+        'id="roomtwin-dialog"',
+        'id="rt-splat"',
+        'id="rt-frame"',
+        'id="rt-include-candidates"',
+        'id="rt-ceiling-cut"',
+        'id="roomtwin-download-link"',
+        'id="btn-load-scene"',
+        'id="scene-json-input"',
+    ):
+        assert element_id in html, f"Missing UI control {element_id}"
+
+    assert "min=\"5\" max=\"165\"" in html
+    assert "id: 'door_manual'" not in html
+    assert "door_manual_" in html
+    assert "Math.round((Math.atan2(R[0][2], R[0][0])" not in html
+    assert "applySceneUpdate(body, true)" in html
+    assert "/delivery-path" in html
+    assert "/api/session/load" in html
