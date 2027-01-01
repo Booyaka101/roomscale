@@ -2446,11 +2446,7 @@ def plan_delivery_path(
                     if ax == start_pose.tilt_axis and idx != start_tilt_idx
                 ]
             )
-            lower_idx = max(
-                (i for ang, i in same_axis if ang < start_pose.tilt_deg),
-                key=lambda i: tilt_modes[i][1],
-                default=0,
-            )
+            lower_idx = [i for ang, i in same_axis if ang < start_pose.tilt_deg][-1]
             higher = [i for ang, i in same_axis if ang > start_pose.tilt_deg]
             neighbors = [lower_idx] + (higher[:1] if higher else [])
             tilt_adj[start_tilt_idx] = neighbors
