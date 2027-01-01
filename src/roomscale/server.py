@@ -41,6 +41,7 @@ from .geometry import (
 )
 from .molmo_client import (
     DEFAULT_CATEGORIES,
+    DEFAULT_MODEL_ID,
     Molmo3Client,
     MolmoError,
     load_images_for_analysis,
@@ -627,6 +628,7 @@ def run_server(
     host: str = "127.0.0.1",
     port: int = 8765,
     preload: bool = False,
+    model: str = DEFAULT_MODEL_ID,
     max_crops: int = 8,
     open_browser: bool = True,
 ) -> None:
@@ -635,7 +637,7 @@ def run_server(
     import webbrowser
     import uvicorn
 
-    client = Molmo3Client(max_crops=max_crops)
+    client = Molmo3Client(model_id=model, max_crops=max_crops)
     if preload:
         client.load()
     app = create_app(molmo_client=client)

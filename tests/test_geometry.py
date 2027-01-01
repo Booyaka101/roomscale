@@ -109,11 +109,19 @@ def test_exif_stripped_and_bad_rational_and_heic(tmp_path: Path):
     assert abs(info.hfov_deg - 69.0) < 0.1
     assert abs(info.vfov_deg - 54.51) < 0.2
 
-    # VFOV-only override derives aspect-consistent HFOV
+    # VFOV-only override derives aspect-consistent HFOV and enforces 5..165 deg bounds
     _, info_vfov = load_photo(png_buf.getvalue(), vfov_override=60.0)
     assert info_vfov.fov_source == "user_override"
     assert info_vfov.vfov_deg == pytest.approx(60.0)
     assert info_vfov.hfov_deg > 60.0
+    _, info_vlow = load_photo(png_buf.getvalue(), vfov_override=5.0)
+    assert info_vlow.vfov_deg == pytest.approx(5.0)
+    _, info_vhigh = load_photo(png_buf.getvalue(), vfov_override=165.0)
+    assert info_vhigh.vfov_deg == pytest.approx(165.0)
+    with pytest.raises(ImageLoadError):
+        load_photo(png_buf.getvalue(), vfov_override=4.9)
+    with pytest.raises(ImageLoadError):
+        load_photo(png_buf.getvalue(), vfov_override=165.1)
 
     # Zero-denominator EXIF rational degrades cleanly
     bad_exif = _make_jpeg_with_exif((800, 600), {"FocalLength": (42, 0)})
@@ -531,6 +539,171 @@ def test_cli_error_paths(tmp_path: Path):
     assert cli_main(["scan", str(img_path), "--calibrate-box", "sofa", "--span-meters", "-1"]) == 1
     assert cli_main(["scan", str(img_path), "--door-swing", "-50"]) == 1
     assert cli_main(["scan", str(img_path), "--candidate", "Desk:100x50x75@1"]) == 1
+
+
+def test_serve_model_flag_and_molmo3_native_loading(monkeypatch: pytest.MonkeyPatch):
+    import sys
+    import types
+
+    import roomscale.server as server_mod
+
+    captured_run: dict[str, object] = {}
+
+    def fake_run_server(**kwargs):
+        captured_run.update(kwargs)
+
+    with monkeypatch.context() as mp:
+        mp.setattr(server_mod, "run_server", fake_run_server)
+        assert (
+            cli_main(
+                ["serve", "--no-browser", "--model", "allenai/Molmo3-8B", "--max-crops", "12"]
+            )
+            == 0
+        )
+    assert captured_run["model"] == "allenai/Molmo3-8B"
+    assert captured_run["max_crops"] == 12
+    assert captured_run["open_browser"] is False
+
+    # Verify run_server constructs Molmo3Client with the requested model id.
+    fake_uvicorn = types.ModuleType("uvicorn")
+    fake_uvicorn.run = lambda app, **kwargs: setattr(fake_uvicorn, "last_app", app)
+    monkeypatch.setitem(sys.modules, "uvicorn", fake_uvicorn)
+    server_mod.run_server(model="allenai/Molmo3-8B", max_crops=6, open_browser=False)
+    assert fake_uvicorn.last_app.state.molmo.model_id == "allenai/Molmo3-8B"
+    assert fake_uvicorn.last_app.state.molmo.max_crops == 6
+
+    class DummyModel:
+        def __init__(self):
+            import torch
+
+            self._p = torch.zeros(1)
+
+        def to(self, _device):
+            return self
+
+        def eval(self):
+            return self
+
+        def parameters(self):
+            return iter([self._p])
+
+    def _install_fake_transformers(version: str, proc_fn, model_fn):
+        mod = types.ModuleType("transformers")
+        mod.__version__ = version
+        mod.AutoProcessor = types.SimpleNamespace(from_pretrained=proc_fn)
+        mod.AutoModelForImageTextToText = types.SimpleNamespace(from_pretrained=model_fn)
+        monkeypatch.setitem(sys.modules, "transformers", mod)
+
+    # 1. transformers >= 5.26 loads natively with trust_remote_code=False and retries without max_crops.
+    calls: list[tuple[str, bool, dict]] = []
+
+    def native_proc(model_id, trust_remote_code=False, **kwargs):
+        calls.append(("proc", trust_remote_code, dict(kwargs)))
+        if "max_crops" in kwargs:
+            raise TypeError("unexpected keyword argument 'max_crops'")
+        return object()
+
+    def native_model(model_id, trust_remote_code=False, **kwargs):
+        calls.append(("model", trust_remote_code, dict(kwargs)))
+        return DummyModel()
+
+    _install_fake_transformers("5.26.0", native_proc, native_model)
+    c_native = Molmo3Client(model_id="allenai/Molmo3-8B", device="cpu")
+    c_native.load()
+    assert c_native.is_loaded
+    assert calls == [
+        ("proc", False, {"max_crops": 8}),
+        ("proc", False, {}),
+        ("model", False, {"dtype": __import__("torch").float32}),
+    ]
+
+    # 2. transformers >= 5.26 falls back to trust_remote_code=True on non-OOM failure.
+    fb_calls: list[bool] = []
+
+    def fb_proc(model_id, trust_remote_code=False, **kwargs):
+        fb_calls.append(trust_remote_code)
+        if not trust_remote_code:
+            raise ValueError("Unrecognized model architecture")
+        return object()
+
+    def fb_model(model_id, trust_remote_code=False, **kwargs):
+        return DummyModel()
+
+    _install_fake_transformers("5.27.0rc1", fb_proc, fb_model)
+    c_fb = Molmo3Client(device="cpu")
+    c_fb.load()
+    assert fb_calls == [False, True]
+
+    # 3. CUDA OOM during native load fails immediately without falling back to trust_remote_code=True.
+    oom_calls: list[bool] = []
+
+    def oom_proc(model_id, trust_remote_code=False, **kwargs):
+        oom_calls.append(trust_remote_code)
+        return object()
+
+    def oom_model(model_id, trust_remote_code=False, **kwargs):
+        raise RuntimeError("CUDA out of memory")
+
+    _install_fake_transformers("5.26.1", oom_proc, oom_model)
+    with pytest.raises(Exception, match="out of memory"):
+        Molmo3Client(device="cpu").load()
+    assert oom_calls == [False]
+
+    # 4. transformers < 5.26 goes straight to trust_remote_code=True.
+    old_calls: list[bool] = []
+
+    def old_proc(model_id, trust_remote_code=False, **kwargs):
+        old_calls.append(trust_remote_code)
+        return object()
+
+    _install_fake_transformers("5.12.0", old_proc, native_model)
+    Molmo3Client(device="cpu").load()
+    assert old_calls == [True]
+
+    # 5. post_process_grounding receives intrinsics only when accepted by signature.
+    import torch
+
+    class FakeInputs(dict):
+        def to(self, _device):
+            return self
+
+    class FakeGenModel(DummyModel):
+        def generate(self, **kwargs):
+            return types.SimpleNamespace(
+                sequences=torch.tensor([[1, 2, 3]]),
+                grounding=[[]],
+            )
+
+    seen_pp: list[dict] = []
+
+    class ProcWithIntrinsics:
+        def apply_chat_template(self, *args, **kwargs):
+            return FakeInputs(input_ids=torch.tensor([[1, 2]]))
+
+        def post_process_grounding(self, gen_ids, grounding, inputs, target_sizes=None, intrinsics=None):
+            seen_pp.append({"target_sizes": target_sizes, "intrinsics": intrinsics})
+            return [[]]
+
+    class ProcWithoutIntrinsics:
+        def apply_chat_template(self, *args, **kwargs):
+            return FakeInputs(input_ids=torch.tensor([[1, 2]]))
+
+        def post_process_grounding(self, gen_ids, grounding, inputs, target_sizes=None):
+            seen_pp.append({"target_sizes": target_sizes, "no_intrinsics": True})
+            return [[]]
+
+    img = Image.new("RGB", (64, 48))
+    c1 = Molmo3Client(device="cpu")
+    c1._processor = ProcWithIntrinsics()
+    c1._model = FakeGenModel()
+    c1.run_prompt([img], "Find boxes", intrinsics=[(69.0, 54.0)])
+    assert seen_pp[-1]["intrinsics"] == [(69.0, 54.0)]
+
+    c2 = Molmo3Client(device="cpu")
+    c2._processor = ProcWithoutIntrinsics()
+    c2._model = FakeGenModel()
+    c2.run_prompt([img], "Find boxes", intrinsics=[(69.0, 54.0)])
+    assert seen_pp[-1] == {"target_sizes": [[(48, 64)]], "no_intrinsics": True}
 
 
 def test_wall_clustering_numpy2_and_single_object_yaw_merge():

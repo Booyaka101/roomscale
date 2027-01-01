@@ -253,8 +253,8 @@ def load_photo(
         vfov = round(2.0 * math.degrees(math.atan(math.tan(math.radians(hfov) / 2.0) * (h / w))), 2)
         fov_source = "user_override"
     elif vfov_override is not None:
-        if not (10.0 <= vfov_override <= 160.0):
-            raise ImageLoadError("VFOV override must be between 10 and 160 degrees.")
+        if not (5.0 <= vfov_override <= 165.0):
+            raise ImageLoadError("VFOV override must be between 5 and 165 degrees.")
         vfov = round(float(vfov_override), 2)
         hfov = round(2.0 * math.degrees(math.atan(math.tan(math.radians(vfov) / 2.0) * (w / max(1, h)))), 2)
         fov_source = "user_override"

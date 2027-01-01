@@ -352,6 +352,7 @@ def build_parser() -> argparse.ArgumentParser:
     serve_p.add_argument("--port", type=int, default=8765, help="Bind port (default: 8765).")
     serve_p.add_argument("--no-browser", action="store_true", help="Do not auto-open browser tab.")
     serve_p.add_argument("--preload", action="store_true", help="Load Molmo3-4B weights at startup.")
+    serve_p.add_argument("--model", default=DEFAULT_MODEL_ID, help="HuggingFace model id.")
     serve_p.add_argument("--max-crops", type=int, default=8, help="Molmo3 image crops (default: 8).")
 
     scan_p = sub.add_parser("scan", help="Analyze 1-4 room photos and export GLB/SVG/composite.")
@@ -566,6 +567,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             host=args.host,
             port=args.port,
             preload=args.preload,
+            model=args.model,
             max_crops=args.max_crops,
             open_browser=not args.no_browser,
         )

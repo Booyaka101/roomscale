@@ -180,18 +180,46 @@
       flex-wrap: wrap;
     }
 
-    section.card, fieldset.card {
+    section.card, fieldset.card, details.card {
       background: var(--bg-elev);
       border: 1px solid var(--border);
       border-radius: 10px;
       padding: 0.85rem;
       margin: 0;
     }
-    section.card h2, fieldset.card legend {
+    section.card h2, fieldset.card legend, details.card > summary {
       font-size: 0.92rem;
       font-weight: 700;
       margin: 0 0 0.65rem 0;
       padding: 0;
+    }
+    details.card > summary {
+      cursor: pointer;
+      list-style-position: inside;
+      user-select: none;
+    }
+    details.card:not([open]) > summary {
+      margin-bottom: 0;
+    }
+    .field-check {
+      display: flex;
+      align-items: center;
+      gap: 0.45rem;
+      font-size: 0.82rem;
+      font-weight: 600;
+      color: var(--text);
+      margin-bottom: 0.45rem;
+      cursor: pointer;
+    }
+    .field-check input[type="checkbox"] {
+      width: auto;
+      min-height: 0;
+      margin: 0;
+    }
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--accent);
+      cursor: pointer;
     }
 
     .field {
@@ -336,7 +364,7 @@
     .alert-card.red { border-left-color: var(--red); }
     .alert-card.green { border-left-color: var(--green); }
 
-    dialog#composite-dialog {
+    dialog#composite-dialog, dialog#roomtwin-dialog {
       max-width: min(92vw, 980px);
       width: 100%;
       border: 1px solid var(--border);
@@ -344,6 +372,9 @@
       background: var(--bg-panel);
       color: var(--text);
       padding: 1rem;
+    }
+    dialog#roomtwin-dialog {
+      max-width: min(92vw, 480px);
     }
     dialog::backdrop {
       background: rgba(2, 6, 23, 0.76);
@@ -380,10 +411,12 @@
       <span id="health-pill" class="pill">Checking GPU...</span>
     </div>
     <div class="header-actions">
+      <button type="button" id="btn-load-scene">Load scene.json</button>
+      <input type="file" id="scene-json-input" accept=".json,application/json" style="display:none">
       <button type="button" id="btn-composite" disabled>Preview 2D Composite</button>
       <a class="btn" id="btn-glb" href="#" download="room.glb" aria-disabled="true">Download room.glb</a>
       <a class="btn" id="btn-svg" href="#" download="floorplan.svg" aria-disabled="true">Download floorplan.svg</a>
-      <a class="btn" id="btn-roomtwin" href="#" download="roomtwin.yaml" aria-disabled="true">Download roomtwin.yaml</a>
+      <button type="button" id="btn-roomtwin" disabled>Export roomtwin.yaml</button>
     </div>
   </header>
 
@@ -406,11 +439,11 @@
         <div class="field-row-2">
           <div class="field">
             <label for="hfov-input">HFOV Override (deg)</label>
-            <input type="number" id="hfov-input" name="hfov_override" min="10" max="160" step="0.1" placeholder="Auto EXIF">
+            <input type="number" id="hfov-input" name="hfov_override" min="5" max="165" step="0.1" placeholder="Auto EXIF">
           </div>
           <div class="field">
             <label for="vfov-input">VFOV Override (deg)</label>
-            <input type="number" id="vfov-input" name="vfov_override" min="10" max="160" step="0.1" placeholder="Auto EXIF">
+            <input type="number" id="vfov-input" name="vfov_override" min="5" max="165" step="0.1" placeholder="Auto EXIF">
           </div>
         </div>
         <button type="submit" id="btn-scan" class="primary" style="width:100%;">Scan Room with Molmo3-4B</button>
@@ -528,7 +561,7 @@
           </div>
           <div class="field">
             <label for="cand-yaw">Yaw (deg)</label>
-            <input type="number" id="cand-yaw" step="5" value="0" required>
+            <input type="number" id="cand-yaw" step="0.1" value="0" required>
           </div>
         </div>
         <button type="submit" id="btn-add-cand" class="primary" style="width:100%;" disabled>Place Candidate in 3D</button>
@@ -563,6 +596,92 @@
         <button type="submit" id="btn-add-door" style="width:100%;" disabled>Add / Update Door Swing</button>
       </form>
 
+      <details class="card" id="delivery-card" open>
+        <summary>4. Delivery Clearance Path</summary>
+        <form id="delivery-form">
+          <div class="field">
+            <label for="deliv-target">Target Item</label>
+            <select id="deliv-target">
+              <option value="custom">Custom Dimensions (W/D/H cm)</option>
+            </select>
+          </div>
+          <div class="field-row" id="deliv-custom-dims">
+            <div class="field">
+              <label for="deliv-w">W (cm)</label>
+              <input type="number" id="deliv-w" min="5" max="1500" step="1" value="210" required>
+            </div>
+            <div class="field">
+              <label for="deliv-d">D (cm)</label>
+              <input type="number" id="deliv-d" min="5" max="1500" step="1" value="92" required>
+            </div>
+            <div class="field">
+              <label for="deliv-h">H (cm)</label>
+              <input type="number" id="deliv-h" min="5" max="500" step="1" value="82" required>
+            </div>
+          </div>
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.3rem;gap:0.5rem;">
+            <span style="font-size:0.78rem;font-weight:600;color:var(--text-muted);">Start Pose</span>
+            <button type="button" id="btn-deliv-use-door" style="min-height:28px;padding:0.2rem 0.55rem;font-size:0.76rem;">Use Doorway</button>
+          </div>
+          <div class="field-row">
+            <div class="field">
+              <label for="deliv-start-x">X (m)</label>
+              <input type="number" id="deliv-start-x" step="0.01" value="0.00" required>
+            </div>
+            <div class="field">
+              <label for="deliv-start-z">Z (m)</label>
+              <input type="number" id="deliv-start-z" step="0.01" value="0.00" required>
+            </div>
+            <div class="field">
+              <label for="deliv-start-yaw">Yaw (deg)</label>
+              <input type="number" id="deliv-start-yaw" step="0.1" value="0" required>
+            </div>
+          </div>
+          <div style="font-size:0.78rem;font-weight:600;color:var(--text-muted);margin-bottom:0.3rem;">Goal Override (optional)</div>
+          <div class="field-row">
+            <div class="field">
+              <label for="deliv-goal-x">Goal X</label>
+              <input type="number" id="deliv-goal-x" step="0.01" placeholder="Auto">
+            </div>
+            <div class="field">
+              <label for="deliv-goal-z">Goal Z</label>
+              <input type="number" id="deliv-goal-z" step="0.01" placeholder="Auto">
+            </div>
+            <div class="field">
+              <label for="deliv-goal-yaw">Goal Yaw</label>
+              <input type="number" id="deliv-goal-yaw" step="0.1" placeholder="Auto">
+            </div>
+          </div>
+          <div class="field">
+            <label for="deliv-ceiling">Ceiling Height (m)</label>
+            <input type="number" id="deliv-ceiling" min="0.6" max="15" step="0.05" value="2.40" required>
+          </div>
+          <label class="field-check" for="deliv-allow-tilt">
+            <input type="checkbox" id="deliv-allow-tilt" checked>
+            Allow Tilt (roll / pitch)
+          </label>
+          <label class="field-check" for="deliv-include-doors">
+            <input type="checkbox" id="deliv-include-doors">
+            Include Door Swings
+          </label>
+          <div class="field-row-2" style="margin-top:0.5rem;">
+            <button type="submit" id="btn-plan-delivery" class="primary" disabled>Plan Delivery Path</button>
+            <button type="button" id="btn-clear-delivery" disabled>Clear Path</button>
+          </div>
+        </form>
+        <div id="deliv-result" style="display:none;margin-top:0.65rem;">
+          <div id="deliv-summary" class="alert-card"></div>
+          <div id="deliv-scrubber-wrap" style="display:none;margin-top:0.65rem;">
+            <label for="deliv-pose-slider" style="display:flex;justify-content:space-between;margin-bottom:0.2rem;">
+              <span>Step Pose</span>
+              <span id="deliv-pose-index">0 / 0</span>
+            </label>
+            <input type="range" id="deliv-pose-slider" min="0" max="0" step="1" value="0">
+            <div id="deliv-pose-readout" class="hint"></div>
+          </div>
+        </div>
+      </details>
+
       <section class="card">
         <h2>Clearance &amp; Collision Alerts</h2>
         <div id="alerts-list" style="display:flex;flex-direction:column;gap:0.45rem;">
@@ -589,6 +708,39 @@
   <img id="composite-img" alt="Candidate furniture composited behind foreground masks">
 </dialog>
 
+<dialog id="roomtwin-dialog" aria-labelledby="roomtwin-title">
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.75rem;gap:0.5rem;">
+    <h2 id="roomtwin-title" style="margin:0;font-size:1.05rem;">Export RoomTwin YAML</h2>
+    <button type="button" id="btn-close-roomtwin">Close</button>
+  </div>
+  <div class="field">
+    <label for="rt-splat">Splat URL</label>
+    <input type="text" id="rt-splat" value="/local/roomtwin/room.spz" placeholder="/local/roomtwin/room.spz">
+    <p class="hint">Supported: .spz, .ply, .splat, .ksplat, .sog, .rad</p>
+  </div>
+  <div class="field-row-2">
+    <div class="field">
+      <label for="rt-frame">Coordinate Frame</label>
+      <select id="rt-frame">
+        <option value="room" selected>room (Y-up metric)</option>
+        <option value="capture">capture (raw view-0)</option>
+      </select>
+    </div>
+    <div class="field">
+      <label for="rt-ceiling-cut">Ceiling Cut (m, optional)</label>
+      <input type="number" id="rt-ceiling-cut" min="0" step="0.05" placeholder="Auto">
+    </div>
+  </div>
+  <label class="field-check" for="rt-include-candidates">
+    <input type="checkbox" id="rt-include-candidates">
+    Include candidate boxes as RoomTwin pins
+  </label>
+  <p id="rt-url-preview" class="hint" style="word-break:break-all;margin-bottom:0.75rem;"></p>
+  <div style="display:flex;justify-content:flex-end;gap:0.5rem;">
+    <a class="btn primary" id="roomtwin-download-link" href="#" download="roomtwin.yaml" aria-disabled="true">Download roomtwin.yaml</a>
+  </div>
+</dialog>
+
 <script type="module">
   import * as THREE from 'three';
   import { OrbitControls } from '/static/vendor/OrbitControls.js';
@@ -601,7 +753,9 @@
     selectedCandidateId: null,
     showWalls: true,
     photoImg: null,
+    delivery: null,
   };
+  let manualDoorCounter = 0;
 
   // --- DOM refs ---
   const elHealth = document.getElementById('health-pill');
@@ -630,6 +784,38 @@
   const elBtnGlb = document.getElementById('btn-glb');
   const elBtnSvg = document.getElementById('btn-svg');
   const elBtnRoomTwin = document.getElementById('btn-roomtwin');
+  const elBtnLoadScene = document.getElementById('btn-load-scene');
+  const elSceneJsonInput = document.getElementById('scene-json-input');
+  const elRoomTwinDialog = document.getElementById('roomtwin-dialog');
+  const elRtSplat = document.getElementById('rt-splat');
+  const elRtFrame = document.getElementById('rt-frame');
+  const elRtIncludeCands = document.getElementById('rt-include-candidates');
+  const elRtCeilingCut = document.getElementById('rt-ceiling-cut');
+  const elRtUrlPreview = document.getElementById('rt-url-preview');
+  const elRoomTwinDownload = document.getElementById('roomtwin-download-link');
+  const elDelivForm = document.getElementById('delivery-form');
+  const elDelivTarget = document.getElementById('deliv-target');
+  const elDelivCustomDims = document.getElementById('deliv-custom-dims');
+  const elDelivW = document.getElementById('deliv-w');
+  const elDelivD = document.getElementById('deliv-d');
+  const elDelivH = document.getElementById('deliv-h');
+  const elDelivStartX = document.getElementById('deliv-start-x');
+  const elDelivStartZ = document.getElementById('deliv-start-z');
+  const elDelivStartYaw = document.getElementById('deliv-start-yaw');
+  const elDelivGoalX = document.getElementById('deliv-goal-x');
+  const elDelivGoalZ = document.getElementById('deliv-goal-z');
+  const elDelivGoalYaw = document.getElementById('deliv-goal-yaw');
+  const elDelivCeiling = document.getElementById('deliv-ceiling');
+  const elDelivAllowTilt = document.getElementById('deliv-allow-tilt');
+  const elDelivIncludeDoors = document.getElementById('deliv-include-doors');
+  const elBtnPlanDeliv = document.getElementById('btn-plan-delivery');
+  const elBtnClearDeliv = document.getElementById('btn-clear-delivery');
+  const elDelivResult = document.getElementById('deliv-result');
+  const elDelivSummary = document.getElementById('deliv-summary');
+  const elDelivScrubberWrap = document.getElementById('deliv-scrubber-wrap');
+  const elDelivSlider = document.getElementById('deliv-pose-slider');
+  const elDelivPoseIndex = document.getElementById('deliv-pose-index');
+  const elDelivPoseReadout = document.getElementById('deliv-pose-readout');
   const elBtnComp = document.getElementById('btn-composite');
   const elDialog = document.getElementById('composite-dialog');
   const elCompImg = document.getElementById('composite-img');
@@ -656,7 +842,7 @@
     return body;
   }
 
-  for (const link of [elBtnGlb, elBtnSvg, elBtnRoomTwin]) {
+  for (const link of [elBtnGlb, elBtnSvg, elRoomTwinDownload]) {
     link.addEventListener('click', (e) => {
       if (link.getAttribute('aria-disabled') === 'true') e.preventDefault();
     });
@@ -687,6 +873,9 @@
   scene3d.add(gridHelper);
   const roomGroup = new THREE.Group();
   scene3d.add(roomGroup);
+  const deliveryGroup = new THREE.Group();
+  scene3d.add(deliveryGroup);
+  let deliveryGhostMesh = null;
 
   const draggableMeshes = [];
   const raycaster = new THREE.Raycaster();
@@ -768,6 +957,7 @@
     if (!boxData) return;
     document.getElementById('cand-x').value = moved.position.x.toFixed(2);
     document.getElementById('cand-z').value = moved.position.z.toFixed(2);
+    document.getElementById('cand-yaw').value = (moved.userData.yawDeg || 0).toFixed(1);
     await saveCandidate({
       id: boxData.id,
       label: boxData.label,
@@ -791,11 +981,7 @@
 
   // --- Render Three.js Scene from API JSON ---
   function renderThreeScene(data) {
-    while (roomGroup.children.length) {
-      const child = roomGroup.children[0];
-      roomGroup.remove(child);
-      disposeObject3D(child);
-    }
+    clearGroup(roomGroup);
     draggableMeshes.length = 0;
 
     const sevMap = {};
@@ -863,7 +1049,7 @@
       if (box.kind === 'candidate') {
         mesh.userData = {
           boxId: box.id,
-          yawDeg: Math.round((Math.atan2(R[0][2], R[0][0]) * 180) / Math.PI),
+          yawDeg: (Math.atan2(R[0][2], R[0][0]) * 180) / Math.PI,
         };
         draggableMeshes.push(mesh);
       }
@@ -1041,20 +1227,265 @@
     }
   });
 
+  function buildRoomTwinUrl() {
+    if (!state.sessionId) return '#';
+    const params = new URLSearchParams();
+    params.set('splat', elRtSplat.value.trim() || '/local/roomtwin/room.spz');
+    params.set('frame', elRtFrame.value || 'room');
+    params.set('include_candidates', elRtIncludeCands.checked ? 'true' : 'false');
+    const cutRaw = elRtCeilingCut.value.trim();
+    if (cutRaw !== '') {
+      const cutVal = parseFloat(cutRaw);
+      if (Number.isFinite(cutVal) && cutVal >= 0) {
+        params.set('ceiling_cut', String(cutVal));
+      }
+    }
+    return `/api/session/${state.sessionId}/export/roomtwin.yaml?${params.toString()}`;
+  }
+
+  function refreshRoomTwinLink() {
+    const url = buildRoomTwinUrl();
+    elRtUrlPreview.textContent = state.sessionId ? url : 'Load or scan a room first.';
+    elRoomTwinDownload.href = url;
+    elRoomTwinDownload.setAttribute('aria-disabled', state.sessionId ? 'false' : 'true');
+  }
+
+  // --- Delivery Path Visualization & Controls ---
+  function clearGroup(group) {
+    while (group.children.length) {
+      const child = group.children[0];
+      group.remove(child);
+      disposeObject3D(child);
+    }
+  }
+
+  function buildTiltedRotationMatrix(yawDeg, tiltAxis, tiltDeg) {
+    const yr = (yawDeg * Math.PI) / 180;
+    const cy = Math.cos(yr);
+    const sy = Math.sin(yr);
+    const Ry = [
+      [cy, 0, sy],
+      [0, 1, 0],
+      [-sy, 0, cy],
+    ];
+    if (tiltAxis === 'none' || tiltDeg <= 1e-9) return Ry;
+    const tr = (tiltDeg * Math.PI) / 180;
+    const ct = Math.cos(tr);
+    const st = Math.sin(tr);
+    const Rt = tiltAxis === 'roll'
+      ? [[1, 0, 0], [0, ct, -st], [0, st, ct]]
+      : [[ct, -st, 0], [st, ct, 0], [0, 0, 1]];
+    return [0, 1, 2].map((r) =>
+      [0, 1, 2].map((c) => Ry[r][0] * Rt[0][c] + Ry[r][1] * Rt[1][c] + Ry[r][2] * Rt[2][c])
+    );
+  }
+
+  function clearDeliveryPath() {
+    clearGroup(deliveryGroup);
+    deliveryGhostMesh = null;
+    state.delivery = null;
+    elDelivResult.style.display = 'none';
+    elDelivScrubberWrap.style.display = 'none';
+    elDelivSlider.min = '0';
+    elDelivSlider.max = '0';
+    elDelivSlider.value = '0';
+    elDelivPoseIndex.textContent = '0 / 0';
+    elDelivPoseReadout.textContent = '';
+    elBtnClearDeliv.disabled = true;
+  }
+
+  function syncDeliveryDimsVisibility() {
+    const isCustom = elDelivTarget.value === 'custom';
+    elDelivCustomDims.style.display = isCustom ? 'grid' : 'none';
+    for (const inp of [elDelivW, elDelivD, elDelivH]) inp.required = isCustom;
+  }
+
+  function refreshDeliveryTargetOptions(data, resetSelection = false) {
+    const prev = resetSelection ? '' : elDelivTarget.value;
+    const cands = (data.boxes || []).filter((b) => b.kind === 'candidate');
+    elDelivTarget.innerHTML = '';
+    for (const c of cands) {
+      const dimsLabel = `${Math.round(c.size[0] * 100)}x${Math.round(c.size[2] * 100)}x${Math.round(c.size[1] * 100)} cm`;
+      elDelivTarget.add(new Option(`${c.label} (${dimsLabel})`, c.id));
+    }
+    elDelivTarget.add(new Option('Custom Dimensions (W/D/H cm)', 'custom'));
+    if (prev && (prev === 'custom' || cands.some((c) => c.id === prev))) {
+      elDelivTarget.value = prev;
+    } else if (cands.length) {
+      elDelivTarget.value = cands[0].id;
+    } else {
+      elDelivTarget.value = 'custom';
+    }
+    syncDeliveryDimsVisibility();
+  }
+
+  function updateDeliveryGhost(stepIdx) {
+    if (!state.delivery || !deliveryGhostMesh) return;
+    const { result, dims } = state.delivery;
+    const waypoints = result.waypoints || [];
+    if (!waypoints.length) return;
+    const idx = Math.max(0, Math.min(waypoints.length - 1, stepIdx));
+    const wp = waypoints[idx];
+    const R = buildTiltedRotationMatrix(wp.yaw_deg || 0, wp.tilt_axis || 'none', wp.tilt_deg || 0);
+    const m4 = new THREE.Matrix4().set(
+      R[0][0], R[0][1], R[0][2], 0,
+      R[1][0], R[1][1], R[1][2], 0,
+      R[2][0], R[2][1], R[2][2], 0,
+      0, 0, 0, 1
+    );
+    const halfY = 0.5 * (
+      Math.abs(R[1][0]) * dims.width_m +
+      Math.abs(R[1][1]) * dims.height_m +
+      Math.abs(R[1][2]) * dims.depth_m
+    );
+    deliveryGhostMesh.setRotationFromMatrix(m4);
+    deliveryGhostMesh.position.set(wp.x, (wp.elevation_m || 0) + halfY, wp.z);
+
+    const maxIdx = waypoints.length - 1;
+    elDelivPoseIndex.textContent = `${idx} / ${maxIdx}`;
+    const clr = result.min_clearance_m == null ? 'n/a' : `${result.min_clearance_m.toFixed(2)} m`;
+    elDelivPoseReadout.textContent =
+      `x: ${wp.x.toFixed(2)} m, z: ${wp.z.toFixed(2)} m, yaw: ${(wp.yaw_deg || 0).toFixed(1)}°, ` +
+      `tilt_axis: ${wp.tilt_axis || 'none'}, tilt_deg: ${(wp.tilt_deg || 0).toFixed(1)}°, min_clearance_m: ${clr}`;
+    elDelivSlider.setAttribute(
+      'aria-valuetext',
+      `Step ${idx} of ${maxIdx}: x ${wp.x.toFixed(2)}, z ${wp.z.toFixed(2)}, yaw ${(wp.yaw_deg || 0).toFixed(1)} deg, tilt ${wp.tilt_axis || 'none'} ${(wp.tilt_deg || 0).toFixed(1)} deg`
+    );
+  }
+
+  function renderDeliveryPath(result, dims) {
+    clearGroup(deliveryGroup);
+    deliveryGhostMesh = null;
+    state.delivery = { result, dims };
+    elBtnClearDeliv.disabled = false;
+    elDelivResult.style.display = 'block';
+
+    const waypoints = result.waypoints || [];
+    const footprint = result.swept_footprint_xz || [];
+
+    if (footprint.length >= 3) {
+      const shape = new THREE.Shape();
+      shape.moveTo(footprint[0][0], footprint[0][1]);
+      for (let i = 1; i < footprint.length; i += 1) {
+        shape.lineTo(footprint[i][0], footprint[i][1]);
+      }
+      shape.closePath();
+      const polyGeom = new THREE.ShapeGeometry(shape);
+      polyGeom.rotateX(Math.PI / 2);
+      const polyMat = new THREE.MeshBasicMaterial({
+        color: result.reachable ? 0x22d3ee : 0xef4444,
+        transparent: true,
+        opacity: 0.2,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+      });
+      const polyMesh = new THREE.Mesh(polyGeom, polyMat);
+      polyMesh.position.y = 0.025;
+      deliveryGroup.add(polyMesh);
+    }
+
+    if (waypoints.length >= 2) {
+      const pts = waypoints.map((wp) => new THREE.Vector3(wp.x, 0.055, wp.z));
+      const lineGeom = new THREE.BufferGeometry().setFromPoints(pts);
+      const lineMat = new THREE.LineBasicMaterial({ color: 0x22d3ee });
+      deliveryGroup.add(new THREE.Line(lineGeom, lineMat));
+    }
+    for (const wp of waypoints) {
+      const marker = new THREE.Mesh(
+        new THREE.SphereGeometry(0.055, 12, 12),
+        new THREE.MeshBasicMaterial({ color: (wp.tilt_deg || 0) > 0 ? 0xf59e0b : 0x22d3ee })
+      );
+      marker.position.set(wp.x, 0.055, wp.z);
+      deliveryGroup.add(marker);
+    }
+
+    if (result.reachable) {
+      const peakWp = waypoints.reduce(
+        (best, wp) => ((wp.tilt_deg || 0) > (best?.tilt_deg || 0) ? wp : best),
+        null
+      );
+      const tiltLabel = result.requires_tilt && peakWp
+        ? `${peakWp.tilt_axis} ${Math.round(peakWp.tilt_deg)} deg`
+        : 'none';
+      const clrText = result.min_clearance_m == null ? 'n/a' : `${result.min_clearance_m.toFixed(2)} m`;
+      const lenText = `${(result.path_length_m ?? 0).toFixed(2)} m`;
+      elDelivSummary.className = 'alert-card green';
+      elDelivSummary.textContent = `Reachable | tilt: ${tiltLabel} | min clearance: ${clrText} | length: ${lenText}`;
+    } else {
+      const bn = result.bottleneck || {};
+      const reason = bn.reason || 'path_blocked';
+      const target = bn.target_label ? ` (${bn.target_label})` : '';
+      const rem = typeof bn.remaining_distance_m === 'number'
+        ? ` | remaining: ${bn.remaining_distance_m.toFixed(2)} m`
+        : '';
+      elDelivSummary.className = 'alert-card red';
+      elDelivSummary.textContent = `Blocked | ${reason}${target}${rem}`;
+
+      const bp = bn.pose || bn.closest_pose;
+      if (bp && Number.isFinite(bp.x) && Number.isFinite(bp.z)) {
+        const ringGeom = new THREE.RingGeometry(0.18, 0.27, 28);
+        ringGeom.rotateX(Math.PI / 2);
+        const ring = new THREE.Mesh(
+          ringGeom,
+          new THREE.MeshBasicMaterial({ color: 0xef4444, side: THREE.DoubleSide })
+        );
+        ring.position.set(bp.x, 0.06, bp.z);
+        deliveryGroup.add(ring);
+
+        const pin = new THREE.Mesh(
+          new THREE.SphereGeometry(0.1, 16, 16),
+          new THREE.MeshBasicMaterial({ color: 0xef4444 })
+        );
+        pin.position.set(bp.x, 0.45, bp.z);
+        deliveryGroup.add(pin);
+      }
+    }
+
+    if (waypoints.length > 0) {
+      const ghostGeom = new THREE.BoxGeometry(dims.width_m, dims.height_m, dims.depth_m);
+      const ghostColor = result.requires_tilt ? 0xf59e0b : 0x38bdf8;
+      const ghostMat = new THREE.MeshBasicMaterial({
+        color: ghostColor,
+        transparent: true,
+        opacity: 0.16,
+        depthWrite: false,
+      });
+      deliveryGhostMesh = new THREE.Mesh(ghostGeom, ghostMat);
+      deliveryGhostMesh.add(
+        new THREE.LineSegments(
+          new THREE.EdgesGeometry(ghostGeom),
+          new THREE.LineBasicMaterial({ color: ghostColor })
+        )
+      );
+      deliveryGroup.add(deliveryGhostMesh);
+
+      elDelivScrubberWrap.style.display = 'block';
+      elDelivSlider.min = '0';
+      elDelivSlider.max = String(waypoints.length - 1);
+      elDelivSlider.value = '0';
+      updateDeliveryGhost(0);
+    } else {
+      elDelivScrubberWrap.style.display = 'none';
+    }
+  }
+
   // --- UI Update from Server Response ---
   function applySceneUpdate(data, reloadPhoto = true) {
     state.sessionId = data.session_id;
     state.scene = data;
+    clearDeliveryPath();
 
     elBtnAddCand.disabled = false;
     elBtnAddDoor.disabled = false;
+    elBtnPlanDeliv.disabled = false;
     elBtnComp.disabled = false;
+    elBtnRoomTwin.disabled = false;
     elBtnGlb.href = `/api/session/${data.session_id}/export/glb`;
     elBtnGlb.setAttribute('aria-disabled', 'false');
     elBtnSvg.href = `/api/session/${data.session_id}/export/svg`;
     elBtnSvg.setAttribute('aria-disabled', 'false');
-    elBtnRoomTwin.href = `/api/session/${data.session_id}/export/roomtwin.yaml`;
-    elBtnRoomTwin.setAttribute('aria-disabled', 'false');
+    refreshRoomTwinLink();
+    refreshDeliveryTargetOptions(data, reloadPhoto);
 
     elScaleBadge.textContent = `Scale: ${data.scale.toFixed(4)}x (${data.calibration?.mode || 'uncalibrated'})`;
     elStripCounts.textContent = `${data.boxes.length} box(es) | ${data.walls.length} wall(s) | ${data.door_swings.length} door(s)`;
@@ -1254,16 +1685,27 @@
     });
   });
 
+  function nextManualDoorId() {
+    const existingIds = new Set((state.scene?.door_swings || []).map((d) => d.id));
+    let id;
+    do {
+      manualDoorCounter += 1;
+      id = `door_manual_${manualDoorCounter}`;
+    } while (existingIds.has(id));
+    return id;
+  }
+
   elDoorForm.addEventListener('submit', async (e) => {
     e.preventDefault();
     if (!state.sessionId) return;
+    const doorId = nextManualDoorId();
     try {
       const body = await apiJson(`/api/session/${state.sessionId}/doors`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          id: 'door_manual',
-          label: 'Door Swing',
+          id: doorId,
+          label: `Door Swing ${manualDoorCounter}`,
           hinge_xz: [
             parseFloat(document.getElementById('door-hx').value),
             parseFloat(document.getElementById('door-hz').value),
@@ -1278,6 +1720,130 @@
       setStatus(err.message || 'Door update failed.', true);
     }
   });
+
+  // --- Delivery Form & Scrubber Events ---
+  elDelivTarget.addEventListener('change', syncDeliveryDimsVisibility);
+  elDelivSlider.addEventListener('input', () => {
+    updateDeliveryGhost(parseInt(elDelivSlider.value, 10) || 0);
+  });
+  elBtnClearDeliv.addEventListener('click', clearDeliveryPath);
+
+  document.getElementById('btn-deliv-use-door').addEventListener('click', () => {
+    const doors = state.scene?.door_swings || [];
+    if (!doors.length) {
+      setStatus('No doorway detected or added yet. Add a door swing first or enter coordinates manually.');
+      return;
+    }
+    const door = doors[0];
+    elDelivStartX.value = door.hinge_xz[0].toFixed(2);
+    elDelivStartZ.value = door.hinge_xz[1].toFixed(2);
+    setStatus(`Start pose filled from ${door.label} hinge (${elDelivStartX.value}, ${elDelivStartZ.value}).`);
+  });
+
+  elDelivForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (!state.sessionId) return;
+    const targetVal = elDelivTarget.value;
+    const payload = {
+      start_xz: [parseFloat(elDelivStartX.value), parseFloat(elDelivStartZ.value)],
+      start_yaw_deg: parseFloat(elDelivStartYaw.value) || 0,
+      ceiling_height_m: parseFloat(elDelivCeiling.value) || 2.4,
+      allow_tilt: elDelivAllowTilt.checked,
+      include_door_swings: elDelivIncludeDoors.checked,
+    };
+
+    let dims;
+    if (targetVal === 'custom') {
+      dims = {
+        width_m: parseFloat(elDelivW.value) / 100,
+        depth_m: parseFloat(elDelivD.value) / 100,
+        height_m: parseFloat(elDelivH.value) / 100,
+      };
+      payload.width_m = dims.width_m;
+      payload.depth_m = dims.depth_m;
+      payload.height_m = dims.height_m;
+    } else {
+      const cand = (state.scene?.boxes || []).find((b) => b.id === targetVal && b.kind === 'candidate');
+      if (!cand) {
+        setStatus('Selected candidate box is no longer present.', true);
+        return;
+      }
+      payload.candidate_id = cand.id;
+      dims = {
+        width_m: cand.size[0],
+        depth_m: cand.size[2],
+        height_m: cand.size[1],
+      };
+    }
+
+    const gxRaw = elDelivGoalX.value.trim();
+    const gzRaw = elDelivGoalZ.value.trim();
+    const gyRaw = elDelivGoalYaw.value.trim();
+    if (gxRaw !== '' || gzRaw !== '') {
+      if (gxRaw === '' || gzRaw === '') {
+        setStatus('Enter both Goal X and Goal Z when overriding the goal position.', true);
+        return;
+      }
+      payload.goal_xz = [parseFloat(gxRaw), parseFloat(gzRaw)];
+    } else if (targetVal === 'custom') {
+      setStatus('Enter Goal X and Goal Z for a custom delivery item.', true);
+      return;
+    }
+    if (gyRaw !== '') payload.goal_yaw_deg = parseFloat(gyRaw);
+
+    elBtnPlanDeliv.disabled = true;
+    setStatus('Planning SE(2)+tilt delivery clearance path...');
+    try {
+      const result = await apiJson(`/api/session/${state.sessionId}/delivery-path`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      renderDeliveryPath(result, dims);
+      setStatus(elDelivSummary.textContent, !result.reachable);
+    } catch (err) {
+      setStatus(err.message || 'Delivery path planning failed.', true);
+    } finally {
+      elBtnPlanDeliv.disabled = !state.sessionId;
+    }
+  });
+
+  // --- Load scene.json & RoomTwin Export Dialog ---
+  elBtnLoadScene.addEventListener('click', () => elSceneJsonInput.click());
+  elSceneJsonInput.addEventListener('change', async () => {
+    const file = elSceneJsonInput.files?.[0];
+    elSceneJsonInput.value = '';
+    if (!file) return;
+    let parsed;
+    try {
+      parsed = JSON.parse(await file.text());
+    } catch {
+      setStatus(`Could not parse ${file.name} as valid JSON.`, true);
+      return;
+    }
+    try {
+      const body = await apiJson('/api/session/load', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(parsed),
+      });
+      applySceneUpdate(body, true);
+      setStatus(`Loaded ${file.name}: ${body.boxes.length} box(es), ${body.walls.length} wall(s), ${body.door_swings.length} door(s).`);
+    } catch (err) {
+      setStatus(err.message || 'Failed to load scene JSON.', true);
+    }
+  });
+
+  elBtnRoomTwin.addEventListener('click', () => {
+    if (!state.sessionId) return;
+    refreshRoomTwinLink();
+    elRoomTwinDialog.showModal();
+  });
+  document.getElementById('btn-close-roomtwin').addEventListener('click', () => elRoomTwinDialog.close());
+  for (const ctrl of [elRtSplat, elRtFrame, elRtIncludeCands, elRtCeilingCut]) {
+    ctrl.addEventListener('input', refreshRoomTwinLink);
+    ctrl.addEventListener('change', refreshRoomTwinLink);
+  }
 
   // --- Viewport Buttons & Composite Dialog ---
   document.getElementById('btn-reset-cam').addEventListener('click', () => {
