@@ -272,10 +272,10 @@ def export_svg(
 
     parts: list[str] = [
         f'<svg xmlns="http://www.w3.org/2000/svg" width="{width_px}" height="{height_px}" '
-        f'viewBox="0 0 {width_px} {height_px}" font-family="Inter, Segoe UI, Arial, sans-serif">',
-        f'<rect width="{width_px}" height="{height_px}" fill="#0f172a"/>',
+        f'viewBox="0 0 {width_px} {height_px}" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif">',
+        f'<rect width="{width_px}" height="{height_px}" fill="#0c0c0d"/>',
         f'<rect x="{pad_l - 12:.1f}" y="{pad_t - 12:.1f}" width="{draw_w + 24:.1f}" '
-        f'height="{draw_h + 24:.1f}" rx="8" fill="#131c31" stroke="#334155" stroke-width="1"/>',
+        f'height="{draw_h + 24:.1f}" rx="8" fill="#131315" stroke="#27272c" stroke-width="1"/>',
     ]
 
     # 0.5m metric grid lines
@@ -285,26 +285,26 @@ def export_svg(
     while gx <= max_x:
         px, _ = to_px(gx, min_z)
         is_major = abs(gx - round(gx)) < 1e-6
-        stroke = "#26344d" if is_major else "#1b273c"
+        stroke = "#2c2c32" if is_major else "#1a1a1d"
         parts.append(f'<line x1="{px:.1f}" y1="{oz:.1f}" x2="{px:.1f}" y2="{oz + span_z * px_per_m:.1f}" stroke="{stroke}" stroke-width="1"/>')
         if is_major:
-            parts.append(f'<text x="{px:.1f}" y="{oz + span_z * px_per_m + 16:.1f}" fill="#94a3b8" font-size="10" text-anchor="middle">{gx:.0f}m</text>')
+            parts.append(f'<text x="{px:.1f}" y="{oz + span_z * px_per_m + 16:.1f}" fill="#a1a1aa" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10" text-anchor="middle">{gx:.0f}m</text>')
         gx += 0.5
     gz = gz_start
     while gz <= max_z:
         _, pz = to_px(min_x, gz)
         is_major = abs(gz - round(gz)) < 1e-6
-        stroke = "#26344d" if is_major else "#1b273c"
+        stroke = "#2c2c32" if is_major else "#1a1a1d"
         parts.append(f'<line x1="{ox:.1f}" y1="{pz:.1f}" x2="{ox + span_x * px_per_m:.1f}" y2="{pz:.1f}" stroke="{stroke}" stroke-width="1"/>')
         if is_major:
-            parts.append(f'<text x="{ox - 8:.1f}" y="{pz + 3:.1f}" fill="#94a3b8" font-size="10" text-anchor="end">{gz:.0f}m</text>')
+            parts.append(f'<text x="{ox - 8:.1f}" y="{pz + 3:.1f}" fill="#a1a1aa" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10" text-anchor="end">{gz:.0f}m</text>')
         gz += 0.5
 
     # Walls
     for p1, p2, _ in wall_segments:
         x1, y1 = to_px(float(p1[0]), float(p1[1]))
         x2, y2 = to_px(float(p2[0]), float(p2[1]))
-        parts.append(f'<line x1="{x1:.1f}" y1="{y1:.1f}" x2="{x2:.1f}" y2="{y2:.1f}" stroke="#cbd5e1" stroke-width="5" stroke-linecap="round"/>')
+        parts.append(f'<line x1="{x1:.1f}" y1="{y1:.1f}" x2="{x2:.1f}" y2="{y2:.1f}" stroke="#d4d4d8" stroke-width="5" stroke-linecap="round"/>')
 
     # Door swings
     for swing in door_swings:
@@ -318,12 +318,12 @@ def export_svg(
         large_arc = 1 if abs(swing.sweep_deg) > 180 else 0
         sweep_flag = 1 if swing.sweep_deg >= 0 else 0
         is_hit = swing.id in door_hits
-        stroke_c = "#ef4444" if is_hit else "#38bdf8"
-        fill_c = "rgba(239,68,68,0.18)" if is_hit else "rgba(56,189,248,0.12)"
+        stroke_c = "#f87171" if is_hit else "#60a5fa"
+        fill_c = "rgba(248,113,113,0.18)" if is_hit else "rgba(96,165,250,0.14)"
         d_path = f"M {cx_px:.1f} {cy_px:.1f} L {p0x:.1f} {p0y:.1f} A {r_px:.1f} {r_px:.1f} 0 {large_arc} {sweep_flag} {p1x:.1f} {p1y:.1f} Z"
         parts.append(f'<path d="{d_path}" fill="{fill_c}" stroke="{stroke_c}" stroke-width="1.8" stroke-dasharray="5 3"/>')
         parts.append(f'<line x1="{cx_px:.1f}" y1="{cy_px:.1f}" x2="{p1x:.1f}" y2="{p1y:.1f}" stroke="{stroke_c}" stroke-width="2.5"/>')
-        parts.append(f'<text x="{(cx_px + p1x)*0.5:.1f}" y="{(cy_px + p1y)*0.5 - 6:.1f}" fill="{stroke_c}" font-size="10" font-weight="600" text-anchor="middle">R={swing.radius_m:.2f}m</text>')
+        parts.append(f'<text x="{(cx_px + p1x)*0.5:.1f}" y="{(cy_px + p1y)*0.5 - 6:.1f}" fill="{stroke_c}" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10" font-weight="600" text-anchor="middle">R={swing.radius_m:.2f}m</text>')
 
     # Furniture OBB footprints
     for box in boxes:
@@ -333,25 +333,25 @@ def export_svg(
         if box.kind == "candidate":
             sev = sev_by_id.get(box.id)
             if sev == "red":
-                fill, stroke = "rgba(239,68,68,0.34)", "#ef4444"
+                fill, stroke = "rgba(248,113,113,0.28)", "#f87171"
             elif sev == "amber":
-                fill, stroke = "rgba(245,158,11,0.34)", "#f59e0b"
+                fill, stroke = "rgba(251,191,36,0.26)", "#fbbf24"
             else:
-                fill, stroke = "rgba(34,197,94,0.30)", "#22c55e"
+                fill, stroke = "rgba(52,211,153,0.22)", "#34d399"
             dash = ' stroke-dasharray="6 3"'
         elif "door" in box.label.lower():
-            fill, stroke, dash = "rgba(45,212,191,0.28)", "#2dd4bf", ""
+            fill, stroke, dash = "rgba(45,212,191,0.24)", "#2dd4bf", ""
         else:
-            fill, stroke, dash = "rgba(96,165,250,0.24)", "#60a5fa", ""
+            fill, stroke, dash = "rgba(96,165,250,0.20)", "#60a5fa", ""
 
         parts.append(f'<polygon points="{pts_attr}" fill="{fill}" stroke="{stroke}" stroke-width="2"{dash}/>')
         lx, ly = to_px(box.center[0], box.center[2])
         dims_str = f"{box.size[0]:.2f}x{box.size[2]:.2f}m"
         parts.append(
-            f'<text x="{lx:.1f}" y="{ly - 3:.1f}" fill="#f8fafc" font-size="11" font-weight="600" text-anchor="middle">{escape(box.label)}</text>'
+            f'<text x="{lx:.1f}" y="{ly - 3:.1f}" fill="#f4f4f6" font-size="11" font-weight="600" text-anchor="middle">{escape(box.label)}</text>'
         )
         parts.append(
-            f'<text x="{lx:.1f}" y="{ly + 11:.1f}" fill="#cbd5e1" font-size="9.5" text-anchor="middle">{dims_str}</text>'
+            f'<text x="{lx:.1f}" y="{ly + 11:.1f}" fill="#a1a1aa" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="9.5" text-anchor="middle">{dims_str}</text>'
         )
 
     # Camera pose icons
@@ -362,9 +362,9 @@ def export_svg(
         fn = math.hypot(fwd[0], fwd[2]) or 1.0
         fx, fz = fwd[0] / fn, fwd[2] / fn
         tx, ty = to_px(float(cam.position_room[0]) + fx * 0.55, float(cam.position_room[2]) + fz * 0.55)
-        parts.append(f'<line x1="{cx_px:.1f}" y1="{cy_px:.1f}" x2="{tx:.1f}" y2="{ty:.1f}" stroke="#eab308" stroke-width="2"/>')
-        parts.append(f'<circle cx="{cx_px:.1f}" cy="{cy_px:.1f}" r="5" fill="#eab308" stroke="#0f172a" stroke-width="1.5"/>')
-        parts.append(f'<text x="{cx_px + 8:.1f}" y="{cy_px + 3:.1f}" fill="#fde047" font-size="10" font-weight="600">Cam {cam.view_index + 1}</text>')
+        parts.append(f'<line x1="{cx_px:.1f}" y1="{cy_px:.1f}" x2="{tx:.1f}" y2="{ty:.1f}" stroke="#f06a43" stroke-width="2"/>')
+        parts.append(f'<circle cx="{cx_px:.1f}" cy="{cy_px:.1f}" r="5" fill="#f06a43" stroke="#0c0c0d" stroke-width="1.5"/>')
+        parts.append(f'<text x="{cx_px + 8:.1f}" y="{cy_px + 3:.1f}" fill="#ffb39b" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10" font-weight="600">Cam {cam.view_index + 1}</text>')
 
     # Clearance callout lines
     for alert in alerts:
@@ -372,24 +372,24 @@ def export_svg(
             continue
         x1, y1 = to_px(alert.point_a_xz[0], alert.point_a_xz[1])
         x2, y2 = to_px(alert.point_b_xz[0], alert.point_b_xz[1])
-        col = "#ef4444" if alert.severity == "red" else "#f59e0b"
+        col = "#f87171" if alert.severity == "red" else "#fbbf24"
         parts.append(f'<line x1="{x1:.1f}" y1="{y1:.1f}" x2="{x2:.1f}" y2="{y2:.1f}" stroke="{col}" stroke-width="2" stroke-dasharray="3 2"/>')
         parts.append(f'<circle cx="{x1:.1f}" cy="{y1:.1f}" r="3.5" fill="{col}"/>')
         parts.append(f'<circle cx="{x2:.1f}" cy="{y2:.1f}" r="3.5" fill="{col}"/>')
         mx, my = (x1 + x2) * 0.5, (y1 + y2) * 0.5
         parts.append(
-            f'<rect x="{mx - 30:.1f}" y="{my - 18:.1f}" width="60" height="15" rx="4" fill="#0f172a" stroke="{col}" stroke-width="1"/>'
+            f'<rect x="{mx - 30:.1f}" y="{my - 18:.1f}" width="60" height="15" rx="4" fill="#0c0c0d" stroke="{col}" stroke-width="1"/>'
         )
         parts.append(
-            f'<text x="{mx:.1f}" y="{my - 7:.1f}" fill="{col}" font-size="9.5" font-weight="700" text-anchor="middle">{alert.clearance_m:.2f}m</text>'
+            f'<text x="{mx:.1f}" y="{my - 7:.1f}" fill="{col}" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="9.5" font-weight="700" text-anchor="middle">{alert.clearance_m:.2f}m</text>'
         )
 
     # Header & scale bar footer
     parts.append(
-        f'<text x="{pad_l:.1f}" y="28" fill="#f8fafc" font-size="16" font-weight="700">RoomScale Floorplan (Top-Down Metric XZ)</text>'
+        f'<text x="{pad_l:.1f}" y="28" fill="#f4f4f6" font-size="16" font-weight="700">RoomScale Floorplan (Top-Down Metric XZ)</text>'
     )
     parts.append(
-        f'<text x="{pad_l:.1f}" y="46" fill="#94a3b8" font-size="11">Scale: {scale_factor:.4f}x | Walkway min: 0.60 m | Tolerance band: ±5 cm | Alerts: {len(alerts)}</text>'
+        f'<text x="{pad_l:.1f}" y="46" fill="#a1a1aa" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11">Scale: {scale_factor:.4f}x | Walkway min: 0.60 m | Tolerance band: ±5 cm | Alerts: {len(alerts)}</text>'
     )
 
     max_bar_px = max(60.0, min(200.0, (width_px - 420) - pad_l - 24.0))
@@ -400,19 +400,19 @@ def export_svg(
     bar_len_px = min(step * px_per_m, max_bar_px)
     bar_x = pad_l
     bar_y = height_px - 34
-    parts.append(f'<line x1="{bar_x:.1f}" y1="{bar_y:.1f}" x2="{bar_x + bar_len_px:.1f}" y2="{bar_y:.1f}" stroke="#e2e8f0" stroke-width="3"/>')
-    parts.append(f'<line x1="{bar_x:.1f}" y1="{bar_y - 5:.1f}" x2="{bar_x:.1f}" y2="{bar_y + 5:.1f}" stroke="#e2e8f0" stroke-width="2"/>')
-    parts.append(f'<line x1="{bar_x + bar_len_px:.1f}" y1="{bar_y - 5:.1f}" x2="{bar_x + bar_len_px:.1f}" y2="{bar_y + 5:.1f}" stroke="#e2e8f0" stroke-width="2"/>')
-    parts.append(f'<text x="{bar_x + bar_len_px * 0.5:.1f}" y="{bar_y - 8:.1f}" fill="#e2e8f0" font-size="10.5" font-weight="600" text-anchor="middle">{step:g} m</text>')
+    parts.append(f'<line x1="{bar_x:.1f}" y1="{bar_y:.1f}" x2="{bar_x + bar_len_px:.1f}" y2="{bar_y:.1f}" stroke="#f4f4f6" stroke-width="3"/>')
+    parts.append(f'<line x1="{bar_x:.1f}" y1="{bar_y - 5:.1f}" x2="{bar_x:.1f}" y2="{bar_y + 5:.1f}" stroke="#f4f4f6" stroke-width="2"/>')
+    parts.append(f'<line x1="{bar_x + bar_len_px:.1f}" y1="{bar_y - 5:.1f}" x2="{bar_x + bar_len_px:.1f}" y2="{bar_y + 5:.1f}" stroke="#f4f4f6" stroke-width="2"/>')
+    parts.append(f'<text x="{bar_x + bar_len_px * 0.5:.1f}" y="{bar_y - 8:.1f}" fill="#f4f4f6" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10.5" font-weight="600" text-anchor="middle">{step:g} m</text>')
 
     # Legend
     lx = width_px - 420
     for idx, (lbl, col) in enumerate(
-        [("Existing", "#60a5fa"), ("Candidate Clear", "#22c55e"), ("Narrow (<0.60m)", "#f59e0b"), ("Collision / Door", "#ef4444")]
+        [("Existing", "#60a5fa"), ("Candidate Clear", "#34d399"), ("Narrow (<0.60m)", "#fbbf24"), ("Collision / Door", "#f87171")]
     ):
         ix = lx + idx * 102
         parts.append(f'<rect x="{ix}" y="{bar_y - 9}" width="12" height="12" rx="2" fill="{col}"/>')
-        parts.append(f'<text x="{ix + 16}" y="{bar_y + 1}" fill="#cbd5e1" font-size="10">{escape(lbl)}</text>')
+        parts.append(f'<text x="{ix + 16}" y="{bar_y + 1}" fill="#d4d4d8" font-size="10">{escape(lbl)}</text>')
 
     parts.append("</svg>")
     return "\n".join(parts)

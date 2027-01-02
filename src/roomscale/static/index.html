@@ -3,8 +3,27 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="color-scheme" content="dark light">
+  <meta name="color-scheme" content="light dark">
   <title>RoomScale | Offline 3D Room Planner</title>
+  <script>
+    (function () {
+      try {
+        var params = new URLSearchParams(window.location.search);
+        if (params.get('embed') === '1') {
+          document.documentElement.dataset.embed = '1';
+        }
+        var stored = localStorage.getItem('booyaka:theme');
+        if (stored === 'light' || stored === 'dark') {
+          document.documentElement.dataset.theme = stored;
+        } else {
+          var prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+          document.documentElement.dataset.theme = prefersDark ? 'dark' : 'light';
+        }
+      } catch (err) {
+        document.documentElement.dataset.theme = 'light';
+      }
+    })();
+  </script>
   <script type="importmap">
     {
       "imports": {
@@ -13,114 +32,636 @@
     }
   </script>
   <style>
+    /* ==========================================================================
+       Booyaka Design System v3 - Pure Paper (Light) / Crisp Obsidian (Dark)
+       Author: Christo Bosch (Booyaka101)
+       Zero CDN dependencies. Offline-first spatial measurement instrument.
+       ========================================================================== */
+
     :root {
-      color-scheme: dark light;
-      --bg-app: light-dark(#f1f5f9, #0b1120);
-      --bg-panel: light-dark(#ffffff, #111827);
-      --bg-elev: light-dark(#f8fafc, #1e293b);
-      --border: light-dark(#cbd5e1, #334155);
-      --text: light-dark(#0f172a, #f1f5f9);
-      --text-muted: light-dark(#475569, #94a3b8);
-      --accent: light-dark(#2563eb, #38bdf8);
-      --accent-ink: light-dark(#ffffff, #082f49);
-      --green: #22c55e;
-      --amber: #f59e0b;
-      --red: #ef4444;
+      color-scheme: light;
+
+      /* Surfaces & Ink - Pure Paper Light (v3) */
+      --bg: #f8f8f9;
+      --surface: #ffffff;
+      --surface-2: #ffffff;
+      --surface-subtle: #f1f1f3;
+      --surface-hover: #e8e8ec;
+      --viewport-bg: #f4f4f6;
+      --hud-bg: rgba(255, 255, 255, 0.88);
+      --border: rgba(15, 15, 20, 0.08);
+      --border-strong: rgba(15, 15, 20, 0.16);
+      --ink: #111113;
+      --ink-2: #52525b;
+      --ink-3: #71717a;
+
+      /* Brand Accent - Signal Terracotta */
+      --accent: #d94e2a;
+      --accent-hover: #c2411f;
+      --accent-soft: rgba(217, 78, 42, 0.10);
+      --accent-ink: #9f3216;
+      --on-accent: #ffffff;
+
+      /* Translucent Semantic Tokens (Light) */
+      --forest: #15803d;
+      --forest-soft: rgba(21, 128, 61, 0.10);
+      --forest-ink: #14532d;
+
+      --ochre: #b45309;
+      --ochre-soft: rgba(180, 83, 9, 0.11);
+      --ochre-ink: #78350f;
+
+      --crimson: #dc2626;
+      --crimson-soft: rgba(220, 38, 38, 0.10);
+      --crimson-ink: #991b1b;
+
+      --steel: #0369a1;
+      --steel-soft: rgba(3, 105, 161, 0.10);
+      --steel-ink: #0c4a6e;
+
+      --pause: #52525b;
+      --pause-soft: #f1f1f3;
+      --pause-ink: #27272a;
+
+      /* Controls & Chrome */
+      --switch-off: #d4d4d8;
+      --switch-thumb: #ffffff;
+      --dot-grid: rgba(15, 15, 20, 0.06);
+      --scrim: rgba(15, 15, 20, 0.38);
+
+      /* Elevation & Geometry */
+      --shadow-sm: 0 1px 2px rgba(15, 15, 20, 0.05);
+      --shadow-md: 0 10px 28px rgba(15, 15, 20, 0.10);
+      --radius-sm: 6px;
+      --radius: 10px;
+      --radius-lg: 12px;
+      --topbar-h: 46px;
+      --font-ui: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
       accent-color: var(--accent);
-      scrollbar-color: light-dark(#94a3b8, #475569) light-dark(#e2e8f0, #0f172a);
+      scrollbar-color: rgba(15, 15, 20, 0.20) transparent;
     }
 
+    @media (prefers-color-scheme: dark) {
+      :root:not([data-theme="light"]) {
+        color-scheme: dark;
+        --bg: #0c0c0d;
+        --surface: #131315;
+        --surface-2: #1a1a1d;
+        --surface-subtle: #1f1f23;
+        --surface-hover: #27272c;
+        --viewport-bg: #0c0c0d;
+        --hud-bg: rgba(19, 19, 21, 0.88);
+        --border: rgba(255, 255, 255, 0.08);
+        --border-strong: rgba(255, 255, 255, 0.15);
+        --ink: #f4f4f6;
+        --ink-2: #a1a1aa;
+        --ink-3: #7c7c86;
+        --accent: #f06a43;
+        --accent-hover: #f5805d;
+        --accent-soft: rgba(240, 106, 67, 0.14);
+        --accent-ink: #ffb39b;
+        --on-accent: #0c0c0d;
+        --forest: #34d399;
+        --forest-soft: rgba(52, 211, 153, 0.13);
+        --forest-ink: #a7f3d0;
+        --ochre: #fbbf24;
+        --ochre-soft: rgba(251, 191, 36, 0.14);
+        --ochre-ink: #fde68a;
+        --crimson: #f87171;
+        --crimson-soft: rgba(248, 113, 113, 0.14);
+        --crimson-ink: #fecaca;
+        --steel: #60a5fa;
+        --steel-soft: rgba(96, 165, 250, 0.14);
+        --steel-ink: #bfdbfe;
+        --pause: #a1a1aa;
+        --pause-soft: #1f1f23;
+        --pause-ink: #d4d4d8;
+        --switch-off: #323238;
+        --switch-thumb: #f4f4f6;
+        --dot-grid: rgba(255, 255, 255, 0.06);
+        --scrim: rgba(0, 0, 0, 0.58);
+        --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.35), 0 1px 0 rgba(255, 255, 255, 0.04) inset;
+        --shadow-md: 0 12px 32px rgba(0, 0, 0, 0.50);
+        scrollbar-color: rgba(255, 255, 255, 0.18) transparent;
+      }
+    }
+
+    html[data-theme="dark"] {
+      color-scheme: dark;
+      --bg: #0c0c0d;
+      --surface: #131315;
+      --surface-2: #1a1a1d;
+      --surface-subtle: #1f1f23;
+      --surface-hover: #27272c;
+      --viewport-bg: #0c0c0d;
+      --hud-bg: rgba(19, 19, 21, 0.88);
+      --border: rgba(255, 255, 255, 0.08);
+      --border-strong: rgba(255, 255, 255, 0.15);
+      --ink: #f4f4f6;
+      --ink-2: #a1a1aa;
+      --ink-3: #7c7c86;
+      --accent: #f06a43;
+      --accent-hover: #f5805d;
+      --accent-soft: rgba(240, 106, 67, 0.14);
+      --accent-ink: #ffb39b;
+      --on-accent: #0c0c0d;
+      --forest: #34d399;
+      --forest-soft: rgba(52, 211, 153, 0.13);
+      --forest-ink: #a7f3d0;
+      --ochre: #fbbf24;
+      --ochre-soft: rgba(251, 191, 36, 0.14);
+      --ochre-ink: #fde68a;
+      --crimson: #f87171;
+      --crimson-soft: rgba(248, 113, 113, 0.14);
+      --crimson-ink: #fecaca;
+      --steel: #60a5fa;
+      --steel-soft: rgba(96, 165, 250, 0.14);
+      --steel-ink: #bfdbfe;
+      --pause: #a1a1aa;
+      --pause-soft: #1f1f23;
+      --pause-ink: #d4d4d8;
+      --switch-off: #323238;
+      --switch-thumb: #f4f4f6;
+      --dot-grid: rgba(255, 255, 255, 0.06);
+      --scrim: rgba(0, 0, 0, 0.58);
+      --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.35), 0 1px 0 rgba(255, 255, 255, 0.04) inset;
+      --shadow-md: 0 12px 32px rgba(0, 0, 0, 0.50);
+      scrollbar-color: rgba(255, 255, 255, 0.18) transparent;
+    }
+
+    /* --------------------------------------------------------------------------
+       Base Reset & Utilities
+       -------------------------------------------------------------------------- */
+
     * { box-sizing: border-box; }
+
     html, body {
       margin: 0;
       padding: 0;
       height: 100%;
-      background: var(--bg-app);
-      color: var(--text);
-      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-      line-height: 1.45;
+    }
+
+    body {
+      font: 13px/1.45 var(--font-ui);
+      background: var(--bg);
+      color: var(--ink);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    button, input, select, textarea {
+      font: inherit;
+      color: inherit;
     }
 
     :focus-visible {
-      outline: 3px solid var(--accent);
-      outline-offset: 2px;
+      outline: 2px solid var(--accent);
+      outline-offset: 1px;
     }
+
+    .hidden { display: none !important; }
+
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+
+    .mono {
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* --------------------------------------------------------------------------
+       App Shell & 46px Top Instrument Bar
+       -------------------------------------------------------------------------- */
 
     .app-shell {
       display: grid;
-      grid-template-rows: auto 1fr;
+      grid-template-rows: var(--topbar-h) minmax(0, 1fr);
       height: 100vh;
+      width: 100vw;
+      overflow: hidden;
+      background: var(--bg);
+    }
+
+    html[data-embed="1"] [data-hide-embed] {
+      display: none !important;
+    }
+    html[data-embed="1"] .app-shell {
+      grid-template-rows: minmax(0, 1fr);
     }
 
     header.topbar {
+      height: var(--topbar-h);
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 1rem;
-      padding: 0.7rem 1.25rem;
-      background: var(--bg-panel);
+      gap: 12px;
+      padding: 0 12px;
+      background: var(--surface);
       border-bottom: 1px solid var(--border);
-      flex-wrap: wrap;
+      z-index: 30;
+      min-width: 0;
     }
-    .brand {
-      display: flex;
-      align-items: baseline;
-      gap: 0.75rem;
-    }
-    .brand h1 {
-      margin: 0;
-      font-size: 1.15rem;
-      font-weight: 700;
-      letter-spacing: -0.01em;
-    }
-    .brand-tag {
-      font-size: 0.8rem;
-      color: var(--text-muted);
-    }
-    .header-actions {
+
+    .topbar-left {
       display: flex;
       align-items: center;
-      gap: 0.5rem;
-      flex-wrap: wrap;
+      gap: 8px;
+      min-width: 0;
+      flex-shrink: 0;
     }
+
+    .brand-mark {
+      display: block;
+      width: 16px;
+      height: 16px;
+      color: var(--ink);
+      flex-shrink: 0;
+    }
+
+    .brand-name {
+      margin: 0;
+      font-size: 14px;
+      font-weight: 650;
+      letter-spacing: -0.025em;
+      color: var(--ink);
+      line-height: 1;
+      white-space: nowrap;
+    }
+
+    .brand-sep {
+      color: var(--border-strong);
+      font-family: var(--font-mono);
+      font-size: 11px;
+    }
+
+    .brand-sub {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      font-weight: 600;
+      letter-spacing: 0.09em;
+      text-transform: uppercase;
+      color: var(--ink-3);
+      white-space: nowrap;
+    }
+
+    .telemetry-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      height: 24px;
+      padding: 0 8px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      background: var(--surface-subtle);
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+      font-size: 10.5px;
+      font-weight: 600;
+      color: var(--ink-2);
+      white-space: nowrap;
+      max-width: 240px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .telem-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--ink-3);
+      flex-shrink: 0;
+    }
+
+    .telemetry-chip.telem-ok {
+      background: var(--forest-soft);
+      border-color: transparent;
+      color: var(--forest-ink);
+    }
+    .telemetry-chip.telem-ok .telem-dot { background: var(--forest); }
+
+    .telemetry-chip.telem-warn {
+      background: var(--ochre-soft);
+      border-color: transparent;
+      color: var(--ochre-ink);
+    }
+    .telemetry-chip.telem-warn .telem-dot { background: var(--ochre); }
+
+    .telemetry-chip.telem-err {
+      background: var(--crimson-soft);
+      border-color: transparent;
+      color: var(--crimson-ink);
+    }
+    .telemetry-chip.telem-err .telem-dot { background: var(--crimson); }
+
+    .topbar-right {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+    .topbar-right::-webkit-scrollbar { display: none; }
+
+    .topbar-divider {
+      width: 1px;
+      height: 18px;
+      background: var(--border);
+      margin: 0 2px;
+      flex-shrink: 0;
+    }
+
+    /* --------------------------------------------------------------------------
+       Buttons & Controls (Flat Neutral Disabled CTAs)
+       -------------------------------------------------------------------------- */
+
+    .bar-btn, a.bar-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      height: 28px;
+      padding: 0 9px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      color: var(--ink);
+      font-size: 11.5px;
+      font-weight: 600;
+      text-decoration: none;
+      cursor: pointer;
+      white-space: nowrap;
+      flex-shrink: 0;
+      transition: background 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+    }
+
+    .bar-btn:hover:not(:disabled):not([aria-disabled="true"]),
+    a.bar-btn:hover:not([aria-disabled="true"]) {
+      background: var(--surface-subtle);
+      border-color: var(--ink-3);
+    }
+
+    .bar-btn.is-active {
+      border-color: var(--accent);
+      color: var(--accent-ink);
+      background: var(--accent-soft);
+    }
+
+    .bar-btn-sm {
+      height: 24px;
+      padding: 0 7px;
+      font-size: 11px;
+    }
+
+    .bar-btn-primary, a.bar-btn-primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: var(--on-accent);
+    }
+
+    .bar-btn-primary:hover:not(:disabled):not([aria-disabled="true"]),
+    a.bar-btn-primary:hover:not([aria-disabled="true"]) {
+      background: var(--accent-hover);
+      border-color: var(--accent-hover);
+    }
+
+    .bar-btn:disabled,
+    .bar-btn[aria-disabled="true"],
+    a.bar-btn[aria-disabled="true"] {
+      background: var(--surface-subtle);
+      color: var(--ink-3);
+      border: 1px solid var(--border);
+      opacity: 1;
+      cursor: not-allowed;
+    }
+
+    .cta-btn, a.cta-btn {
+      width: 100%;
+      height: 34px;
+      padding: 0 12px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--accent);
+      background: var(--accent);
+      color: var(--on-accent);
+      font-size: 12.5px;
+      font-weight: 650;
+      text-decoration: none;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: background 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+    }
+
+    .cta-btn:hover:not(:disabled):not([aria-disabled="true"]) {
+      background: var(--accent-hover);
+      border-color: var(--accent-hover);
+    }
+
+    .cta-btn:disabled,
+    .cta-btn[aria-disabled="true"],
+    a.cta-btn[aria-disabled="true"] {
+      background: var(--surface-subtle);
+      color: var(--ink-3);
+      border: 1px solid var(--border);
+      opacity: 1;
+      cursor: not-allowed;
+    }
+
+    .icon-btn {
+      width: 28px;
+      height: 28px;
+      padding: 0;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      background: var(--surface);
+      color: var(--ink-2);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 600;
+      flex-shrink: 0;
+      transition: color 0.12s ease, border-color 0.12s ease, background 0.12s ease;
+    }
+
+    .icon-btn:hover {
+      color: var(--ink);
+      border-color: var(--border-strong);
+      background: var(--surface-subtle);
+    }
+
+    .btn-icon {
+      width: 13px;
+      height: 13px;
+      flex-shrink: 0;
+      stroke-width: 1.5;
+    }
+
+    /* --------------------------------------------------------------------------
+       3-Column Flush Hairline Workspace
+       -------------------------------------------------------------------------- */
 
     .workspace {
       display: grid;
-      grid-template-columns: 380px 1fr 340px;
+      grid-template-columns: 380px minmax(0, 1fr) 356px;
       min-height: 0;
       overflow: hidden;
     }
-    @media (max-width: 1180px) {
+
+    @media (max-width: 1220px) {
       .workspace {
-        grid-template-columns: 340px 1fr;
-        grid-template-rows: 1fr auto;
+        grid-template-columns: 340px minmax(0, 1fr);
+        grid-template-rows: minmax(360px, 1fr) minmax(240px, 38vh);
       }
       aside.inspector {
         grid-column: 1 / -1;
-        max-height: 360px;
+        border-left: 0;
+        border-top: 1px solid var(--border-strong);
       }
     }
 
+    @media (max-width: 820px) {
+      .app-shell {
+        height: auto;
+        min-height: 100vh;
+        overflow: visible;
+      }
+      .workspace {
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-rows: auto 420px auto;
+        overflow: visible;
+      }
+      aside.sidebar, aside.inspector {
+        border-right: 0;
+        border-left: 0;
+        border-bottom: 1px solid var(--border);
+      }
+      .brand-sub, .brand-sep { display: none; }
+    }
+
     aside.sidebar, aside.inspector {
-      background: var(--bg-panel);
+      background: var(--surface);
       border-right: 1px solid var(--border);
       overflow-y: auto;
-      padding: 1rem;
       display: flex;
       flex-direction: column;
-      gap: 1rem;
+      min-height: 0;
     }
+
     aside.inspector {
       border-right: 0;
       border-left: 1px solid var(--border);
     }
 
+    .rail-section {
+      padding: 13px 14px;
+      border-bottom: 1px solid var(--border);
+      margin: 0;
+    }
+
+    .rail-section:last-child {
+      border-bottom: 0;
+    }
+
+    details.rail-section > summary {
+      list-style: none;
+      cursor: pointer;
+      user-select: none;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    details.rail-section > summary::-webkit-details-marker {
+      display: none;
+    }
+
+    details.rail-section:not([open]) > summary {
+      margin-bottom: 0;
+    }
+
+    .summary-chevron {
+      width: 12px;
+      height: 12px;
+      color: var(--ink-3);
+      transition: transform 0.14s ease;
+    }
+
+    details.rail-section[open] > summary .summary-chevron {
+      transform: rotate(180deg);
+    }
+
+    .sec-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .sec-title {
+      margin: 0;
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      font-weight: 700;
+      letter-spacing: 0.09em;
+      text-transform: uppercase;
+      color: var(--ink-3);
+    }
+
+    .sec-meta {
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+      font-size: 10.5px;
+      color: var(--ink-3);
+      padding: 1px 6px;
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      background: var(--surface-subtle);
+      white-space: nowrap;
+    }
+
+    .rail-credit {
+      margin-top: auto;
+      padding: 10px 14px;
+      border-top: 1px solid var(--border);
+      background: var(--bg);
+      font-family: var(--font-mono);
+      font-size: 10px;
+      color: var(--ink-3);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    /* --------------------------------------------------------------------------
+       Center 3D Viewport & Floating Instrument HUD
+       -------------------------------------------------------------------------- */
+
     main.viewport-col {
       position: relative;
       display: grid;
-      grid-template-rows: 1fr auto;
+      grid-template-rows: minmax(0, 1fr) auto;
       min-height: 0;
-      background: #090e1a;
+      min-width: 0;
+      background: var(--viewport-bg);
     }
 
     #three-stage {
@@ -129,7 +670,9 @@
       height: 100%;
       min-height: 360px;
       overflow: hidden;
+      background: var(--viewport-bg);
     }
+
     #three-stage canvas {
       display: block;
       width: 100%;
@@ -138,181 +681,362 @@
 
     .hud-bar {
       position: absolute;
-      top: 0.75rem;
-      left: 0.75rem;
-      right: 0.75rem;
+      top: 10px;
+      left: 10px;
+      right: 10px;
       display: flex;
       justify-content: space-between;
       align-items: flex-start;
       pointer-events: none;
-      gap: 0.75rem;
+      gap: 8px;
+      z-index: 10;
     }
+
     .hud-group {
       pointer-events: auto;
       display: flex;
-      gap: 0.4rem;
-      flex-wrap: wrap;
-      background: rgba(15, 23, 42, 0.85);
-      border: 1px solid #334155;
-      border-radius: 8px;
-      padding: 0.35rem 0.5rem;
-      color: #f8fafc;
-      font-size: 0.82rem;
-    }
-    .hud-group .pill {
-      background: rgba(30, 41, 59, 0.95);
-      color: #f8fafc;
-      border-color: #475569;
-    }
-    .hud-group button {
-      background: #1e293b;
-      color: #f8fafc;
-      border-color: #475569;
-    }
-
-    .calibration-strip {
-      background: var(--bg-panel);
-      border-top: 1px solid var(--border);
-      padding: 0.75rem 1rem;
-      display: flex;
-      gap: 1rem;
       align-items: center;
+      gap: 5px;
       flex-wrap: wrap;
+      padding: 4px;
+      border-radius: var(--radius);
+      background: var(--hud-bg);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      border: 1px solid var(--border-strong);
+      box-shadow: var(--shadow-sm);
     }
 
-    section.card, fieldset.card, details.card {
-      background: var(--bg-elev);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 0.85rem;
-      margin: 0;
+    .hud-legend {
+      padding: 5px 9px;
+      gap: 10px;
+      font-family: var(--font-mono);
+      font-size: 10px;
+      color: var(--ink-2);
     }
-    section.card h2, fieldset.card legend, details.card > summary {
-      font-size: 0.92rem;
-      font-weight: 700;
-      margin: 0 0 0.65rem 0;
+
+    .legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      white-space: nowrap;
+    }
+
+    .legend-swatch {
+      width: 7px;
+      height: 7px;
+      border-radius: 2px;
+      flex-shrink: 0;
+    }
+
+    .legend-existing { background: var(--steel); }
+    .legend-clear { background: var(--forest); }
+    .legend-narrow { background: var(--ochre); }
+    .legend-blocked { background: var(--crimson); }
+    .legend-cam { background: var(--accent); }
+
+    /* --------------------------------------------------------------------------
+       Inline Hairline Metric Ledger
+       -------------------------------------------------------------------------- */
+
+    .metric-bar {
+      display: flex;
+      align-items: center;
+      flex-wrap: nowrap;
       padding: 0;
+      background: var(--surface);
+      border-top: 1px solid var(--border);
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+      font-size: 11px;
+      color: var(--ink-2);
+      overflow-x: auto;
+      scrollbar-width: none;
+      min-height: 36px;
     }
-    details.card > summary {
-      cursor: pointer;
-      list-style-position: inside;
-      user-select: none;
+    .metric-bar::-webkit-scrollbar { display: none; }
+
+    .metric-seg {
+      display: inline-flex;
+      align-items: baseline;
+      gap: 6px;
+      padding: 8px 12px;
+      white-space: nowrap;
+      flex-shrink: 0;
     }
-    details.card:not([open]) > summary {
-      margin-bottom: 0;
+
+    .metric-seg + .metric-seg {
+      border-left: 1px solid var(--border);
     }
-    .field-check {
-      display: flex;
-      align-items: center;
-      gap: 0.45rem;
-      font-size: 0.82rem;
+
+    .metric-k {
+      font-size: 9.5px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--ink-3);
       font-weight: 600;
-      color: var(--text);
-      margin-bottom: 0.45rem;
-      cursor: pointer;
     }
-    .field-check input[type="checkbox"] {
-      width: auto;
-      min-height: 0;
-      margin: 0;
+
+    .metric-v {
+      font-weight: 700;
+      color: var(--ink);
+      font-size: 11px;
     }
-    input[type="range"] {
-      width: 100%;
-      accent-color: var(--accent);
-      cursor: pointer;
-    }
+
+    .metric-v.is-ok { color: var(--forest); }
+    .metric-v.is-warn { color: var(--ochre); }
+    .metric-v.is-err { color: var(--crimson); }
+    .metric-v.is-accent { color: var(--accent); }
+
+    /* --------------------------------------------------------------------------
+       Form Fields, Custom Selects, Tactile Switches & Range Sliders
+       -------------------------------------------------------------------------- */
 
     .field {
       display: flex;
       flex-direction: column;
-      gap: 0.25rem;
-      margin-bottom: 0.65rem;
+      gap: 4px;
+      margin-bottom: 8px;
+      min-width: 0;
     }
+
     .field-row {
       display: grid;
       grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: 0.5rem;
-      margin-bottom: 0.65rem;
+      gap: 6px;
+      margin-bottom: 8px;
     }
+
     .field-row-2 {
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 0.5rem;
-      margin-bottom: 0.65rem;
-    }
-    label {
-      font-size: 0.78rem;
-      font-weight: 600;
-      color: var(--text-muted);
-    }
-    input[type="text"], input[type="number"], select {
-      font: inherit;
-      font-size: 0.88rem;
-      padding: 0.42rem 0.55rem;
-      min-height: 36px;
-      border-radius: 6px;
-      border: 1px solid var(--border);
-      background: var(--bg-panel);
-      color: var(--text);
-      width: 100%;
-    }
-    input:user-invalid {
-      border-color: var(--red);
+      gap: 6px;
+      margin-bottom: 8px;
     }
 
-    button, a.btn {
-      font: inherit;
-      font-size: 0.85rem;
+    .field-row .field,
+    .field-row-2 .field {
+      margin-bottom: 0;
+    }
+
+    label, .group-label {
+      font-family: var(--font-mono);
+      font-size: 10px;
       font-weight: 600;
-      min-height: 36px;
-      padding: 0.4rem 0.8rem;
-      border-radius: 6px;
-      border: 1px solid var(--border);
-      background: var(--bg-elev);
-      color: var(--text);
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--ink-2);
+    }
+
+    input[type="text"],
+    input[type="number"],
+    input[type="search"],
+    .custom-select {
+      width: 100%;
+      height: 30px;
+      padding: 0 8px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-strong);
+      background: var(--bg);
+      color: var(--ink);
+      font-size: 12px;
+      transition: border-color 0.12s ease, background 0.12s ease;
+    }
+
+    input[type="number"] {
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+      font-size: 11.5px;
+    }
+
+    input[type="text"]:focus,
+    input[type="number"]:focus,
+    input[type="search"]:focus,
+    .custom-select:focus {
+      outline: 2px solid var(--accent);
+      outline-offset: -1px;
+      border-color: var(--accent);
+    }
+
+    input:user-invalid {
+      border-color: var(--crimson);
+    }
+
+    .select-wrap {
+      position: relative;
+      display: flex;
+      align-items: center;
+      width: 100%;
+    }
+
+    .custom-select {
+      appearance: none;
+      -webkit-appearance: none;
+      padding-right: 24px;
       cursor: pointer;
-      text-decoration: none;
+    }
+
+    .select-chevron {
+      position: absolute;
+      right: 7px;
+      width: 12px;
+      height: 12px;
+      color: var(--ink-3);
+      pointer-events: none;
+    }
+
+    /* Tactile Switch (Zero OS Blue Checkboxes) */
+    .switch-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 5px 0;
+      cursor: pointer;
+      user-select: none;
+      font-family: var(--font-ui);
+      font-size: 12px;
+      font-weight: 500;
+      letter-spacing: 0;
+      text-transform: none;
+      color: var(--ink);
+    }
+
+    .sw-control {
+      position: relative;
       display: inline-flex;
       align-items: center;
-      justify-content: center;
-      gap: 0.35rem;
+      flex-shrink: 0;
     }
-    button.primary {
+
+    .sw-input {
+      position: absolute;
+      opacity: 0;
+      width: 30px;
+      height: 16px;
+      margin: 0;
+      cursor: pointer;
+    }
+
+    .sw-track {
+      width: 30px;
+      height: 16px;
+      border-radius: 999px;
+      background: var(--switch-off);
+      border: 1px solid var(--border-strong);
+      position: relative;
+      transition: background 0.14s ease, border-color 0.14s ease;
+    }
+
+    .sw-thumb {
+      position: absolute;
+      top: 1px;
+      left: 1px;
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      background: var(--switch-thumb);
+      transition: transform 0.14s cubic-bezier(0.2, 0.8, 0.2, 1);
+    }
+
+    .sw-input:checked + .sw-track {
       background: var(--accent);
-      color: var(--accent-ink);
-      border-color: transparent;
+      border-color: var(--accent);
     }
-    button:disabled, a.btn[aria-disabled="true"] {
-      opacity: 0.48;
-      cursor: not-allowed;
+
+    .sw-input:checked + .sw-track .sw-thumb {
+      transform: translateX(14px);
+    }
+
+    .sw-input:focus-visible + .sw-track {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    input[type="range"] {
+      width: 100%;
+      height: 18px;
+      accent-color: var(--accent);
+      cursor: pointer;
+      margin: 2px 0;
+    }
+
+    /* --------------------------------------------------------------------------
+       Dropzone & Photo Calibration Canvas
+       -------------------------------------------------------------------------- */
+
+    .stage-dots {
+      background-color: var(--bg);
+      background-image: radial-gradient(circle, var(--dot-grid) 1px, transparent 1px);
+      background-size: 16px 16px;
     }
 
     .dropzone {
-      border: 2px dashed var(--border);
-      border-radius: 8px;
-      padding: 0.9rem;
+      border: 1px dashed var(--border-strong);
+      border-radius: var(--radius);
+      padding: 14px 12px;
       text-align: center;
       cursor: pointer;
-      background: var(--bg-panel);
-      transition: border-color 0.15s ease;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      transition: border-color 0.14s ease, background-color 0.14s ease;
     }
+
+    .dropzone:hover,
     .dropzone.dragover {
       border-color: var(--accent);
+      border-style: solid;
+      background-color: var(--accent-soft);
     }
+
+    .dropzone-icon {
+      width: 18px;
+      height: 18px;
+      color: var(--ink-2);
+      margin-bottom: 2px;
+    }
+
+    .dropzone.dragover .dropzone-icon,
+    .dropzone:hover .dropzone-icon {
+      color: var(--accent);
+    }
+
+    .dropzone-title {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--ink);
+    }
+
     .hint {
-      font-size: 0.78rem;
-      color: var(--text-muted);
-      margin: 0.25rem 0 0 0;
+      font-size: 11px;
+      color: var(--ink-3);
+      margin: 3px 0 0;
+      line-height: 1.4;
+    }
+
+    .file-summary {
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+      font-size: 10.5px;
+      color: var(--ink-3);
+      margin: 6px 0 10px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
 
     .photo-canvas-wrap {
       position: relative;
       width: 100%;
-      background: #020617;
-      border: 1px solid var(--border);
-      border-radius: 8px;
+      background: var(--bg);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius);
       overflow: hidden;
+      box-shadow: var(--shadow-sm);
     }
+
     #calib-canvas {
       display: block;
       width: 100%;
@@ -320,222 +1044,619 @@
       cursor: crosshair;
     }
 
-    .pill {
-      display: inline-flex;
-      align-items: center;
-      gap: 0.3rem;
-      font-size: 0.75rem;
-      font-weight: 600;
-      padding: 0.18rem 0.55rem;
-      border-radius: 999px;
+    /* --------------------------------------------------------------------------
+       Inline Alerts, Semantic Rows & Scene Object Ledger
+       -------------------------------------------------------------------------- */
+
+    .inline-alert {
+      margin-top: 9px;
+      padding: 7px 10px;
+      border-radius: var(--radius-sm);
       border: 1px solid var(--border);
-      background: var(--bg-panel);
+      border-left: 2px solid var(--steel);
+      background: var(--steel-soft);
+      color: var(--steel-ink);
+      font-size: 11.5px;
+      line-height: 1.4;
     }
-    .pill.red { border-color: var(--red); color: light-dark(#991b1b, #fca5a5); background: rgba(239, 68, 68, 0.15); }
-    .pill.amber { border-color: var(--amber); color: light-dark(#92400e, #fcd34d); background: rgba(245, 158, 11, 0.15); }
-    .pill.green { border-color: var(--green); color: light-dark(#166534, #86efac); background: rgba(34, 197, 94, 0.15); }
+
+    .inline-alert.is-ok {
+      border-left-color: var(--forest);
+      background: var(--forest-soft);
+      color: var(--forest-ink);
+    }
+
+    .inline-alert.is-warn {
+      border-left-color: var(--ochre);
+      background: var(--ochre-soft);
+      color: var(--ochre-ink);
+    }
+
+    .inline-alert.error,
+    .inline-alert.is-err {
+      border-left-color: var(--crimson);
+      background: var(--crimson-soft);
+      color: var(--crimson-ink);
+    }
+
+    .alert-card {
+      border: 1px solid var(--border);
+      border-left: 3px solid var(--ochre);
+      background: var(--ochre-soft);
+      color: var(--ochre-ink);
+      border-radius: var(--radius-sm);
+      padding: 6px 9px;
+      font-size: 11.5px;
+      line-height: 1.4;
+    }
+
+    .alert-card.red {
+      border-left-color: var(--crimson);
+      background: var(--crimson-soft);
+      color: var(--crimson-ink);
+    }
+
+    .alert-card.amber {
+      border-left-color: var(--ochre);
+      background: var(--ochre-soft);
+      color: var(--ochre-ink);
+    }
+
+    .alert-card.green {
+      border-left-color: var(--forest);
+      background: var(--forest-soft);
+      color: var(--forest-ink);
+    }
+
+    .search-wrap {
+      position: relative;
+      display: flex;
+      align-items: center;
+      margin-bottom: 8px;
+    }
+
+    .search-wrap .search-icon {
+      position: absolute;
+      left: 8px;
+      width: 12px;
+      height: 12px;
+      color: var(--ink-3);
+      pointer-events: none;
+    }
+
+    .search-wrap input {
+      padding-left: 26px;
+      padding-right: 26px;
+    }
+
+    .search-wrap kbd {
+      position: absolute;
+      right: 6px;
+      font-size: 9.5px;
+      padding: 0 4px;
+      line-height: 16px;
+    }
 
     ul.item-list {
       list-style: none;
       margin: 0;
       padding: 0;
-      display: flex;
-      flex-direction: column;
-      gap: 0.45rem;
-    }
-    ul.item-list li {
-      background: var(--bg-panel);
       border: 1px solid var(--border);
-      border-radius: 6px;
-      padding: 0.45rem 0.6rem;
-      font-size: 0.82rem;
+      border-radius: var(--radius-sm);
+      overflow: hidden;
+      background: var(--surface-2);
+    }
+
+    ul.item-list:empty {
+      display: none;
+    }
+
+    ul.item-list li {
+      padding: 7px 8px;
+      font-size: 11.5px;
       display: flex;
       justify-content: space-between;
       align-items: center;
-      gap: 0.5rem;
+      gap: 8px;
+      border-left: 3px solid var(--border-strong);
+      background: var(--surface-2);
     }
-    .alert-card {
-      border-left: 4px solid var(--amber);
-      background: var(--bg-panel);
-      border-radius: 6px;
-      padding: 0.55rem 0.65rem;
-      font-size: 0.82rem;
-    }
-    .alert-card.red { border-left-color: var(--red); }
-    .alert-card.green { border-left-color: var(--green); }
 
-    dialog#composite-dialog, dialog#roomtwin-dialog {
+    ul.item-list li + li {
+      border-top: 1px solid var(--border);
+    }
+
+    ul.item-list li[data-kind="existing"] { border-left-color: var(--steel); }
+    ul.item-list li[data-kind="candidate"] { border-left-color: var(--forest); }
+    ul.item-list li[data-kind="door"] { border-left-color: var(--accent); }
+
+    .obj-info {
+      display: flex;
+      flex-direction: column;
+      gap: 1px;
+      min-width: 0;
+    }
+
+    .obj-head {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      min-width: 0;
+    }
+
+    .obj-name {
+      font-weight: 600;
+      color: var(--ink);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .kind-chip {
+      font-family: var(--font-mono);
+      font-size: 9px;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      padding: 1px 4px;
+      border-radius: 3px;
+      background: var(--surface-subtle);
+      color: var(--ink-3);
+      flex-shrink: 0;
+    }
+
+    .kind-chip.is-candidate { background: var(--forest-soft); color: var(--forest-ink); }
+    .kind-chip.is-door { background: var(--accent-soft); color: var(--accent-ink); }
+    .kind-chip.is-existing { background: var(--steel-soft); color: var(--steel-ink); }
+
+    .obj-dims {
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+      font-size: 10.5px;
+      color: var(--ink-3);
+    }
+
+    .pose-readout {
+      margin-top: 4px;
+      padding: 6px 8px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--bg);
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+      font-size: 10.5px;
+      color: var(--ink-2);
+      line-height: 1.45;
+    }
+
+    /* --------------------------------------------------------------------------
+       Dialogs & Keyboard Shortcuts Popover
+       -------------------------------------------------------------------------- */
+
+    dialog#composite-dialog,
+    dialog#roomtwin-dialog {
       max-width: min(92vw, 980px);
       width: 100%;
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      background: var(--bg-panel);
-      color: var(--text);
-      padding: 1rem;
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-lg);
+      background: var(--surface);
+      color: var(--ink);
+      padding: 0;
+      box-shadow: var(--shadow-md);
+      overflow: hidden;
     }
+
     dialog#roomtwin-dialog {
-      max-width: min(92vw, 480px);
+      max-width: min(92vw, 460px);
     }
+
     dialog::backdrop {
-      background: rgba(2, 6, 23, 0.76);
+      background: var(--scrim);
     }
+
+    .dialog-head {
+      height: var(--topbar-h);
+      padding: 0 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      border-bottom: 1px solid var(--border);
+      background: var(--surface);
+    }
+
+    .dialog-title {
+      margin: 0;
+      font-family: var(--font-ui);
+      font-size: 13.5px;
+      font-weight: 650;
+      letter-spacing: -0.015em;
+      color: var(--ink);
+    }
+
+    .dialog-body {
+      padding: 14px;
+    }
+
+    .dialog-footer {
+      padding: 12px 14px;
+      border-top: 1px solid var(--border);
+      background: var(--bg);
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+    }
+
     #composite-img {
       max-width: 100%;
       max-height: 75vh;
       width: auto;
       height: auto;
       margin: 0 auto;
-      border-radius: 8px;
+      border-radius: var(--radius);
       border: 1px solid var(--border);
       display: block;
     }
-    .status-banner {
-      font-size: 0.82rem;
-      padding: 0.45rem 0.65rem;
-      border-radius: 6px;
-      background: var(--bg-elev);
+
+    .url-preview {
+      padding: 7px 9px;
+      border-radius: var(--radius-sm);
       border: 1px solid var(--border);
+      background: var(--bg);
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+      font-size: 10.5px;
+      color: var(--ink-2);
+      word-break: break-all;
+      margin: 8px 0 0;
     }
-    .status-banner.error {
-      border-color: var(--red);
-      color: light-dark(#991b1b, #fca5a5);
+
+    kbd {
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      padding: 1px 5px;
+      border-radius: 4px;
+      border: 1px solid var(--border-strong);
+      background: var(--surface-subtle);
+      color: var(--ink);
+    }
+
+    .shortcuts-popover {
+      position: fixed;
+      right: 12px;
+      top: calc(var(--topbar-h) + 8px);
+      width: 288px;
+      background: var(--surface);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius);
+      padding: 12px 14px;
+      box-shadow: var(--shadow-md);
+      z-index: 60;
+    }
+
+    .shortcuts-popover h2 {
+      margin: 0 0 8px;
+      padding-bottom: 7px;
+      border-bottom: 1px solid var(--border);
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--ink-2);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .shortcut-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 4px 0;
+      font-size: 11.5px;
+      color: var(--ink-2);
+      gap: 10px;
+    }
+
+    .shortcut-keys {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      flex-shrink: 0;
     }
   </style>
 </head>
 <body>
 <div class="app-shell">
-  <header class="topbar">
-    <div class="brand">
-      <h1>RoomScale</h1>
-      <span class="brand-tag">Local Molmo3-4B 3D Room Planner &amp; Clearance Checker</span>
-      <span id="health-pill" class="pill">Checking GPU...</span>
+  <header class="topbar" data-hide-embed>
+    <div class="topbar-left">
+      <svg class="brand-mark" width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+        <rect x="0.75" y="0.75" width="14.5" height="14.5" rx="2" stroke="currentColor" stroke-width="1.25"/>
+        <rect x="3" y="3" width="5.5" height="5.5" rx="0.75" fill="var(--accent)"/>
+        <line x1="10.25" y1="3.5" x2="13" y2="3.5" stroke="currentColor" stroke-width="1.25" stroke-linecap="square"/>
+        <line x1="10.25" y1="6.5" x2="13" y2="6.5" stroke="currentColor" stroke-width="1.25" stroke-linecap="square"/>
+        <line x1="3" y1="11.5" x2="13" y2="11.5" stroke="currentColor" stroke-width="1.25" stroke-linecap="square"/>
+      </svg>
+      <h1 class="brand-name">RoomScale</h1>
+      <span class="brand-sep" aria-hidden="true">/</span>
+      <span class="brand-sub">Spatial Planner</span>
+      <span id="health-pill" class="telemetry-chip" role="status" aria-live="polite">
+        <span class="telem-dot" aria-hidden="true"></span>
+        <span id="health-text">Checking GPU...</span>
+      </span>
     </div>
-    <div class="header-actions">
-      <button type="button" id="btn-load-scene">Load scene.json</button>
-      <input type="file" id="scene-json-input" accept=".json,application/json" style="display:none">
-      <button type="button" id="btn-composite" disabled>Preview 2D Composite</button>
-      <a class="btn" id="btn-glb" href="#" download="room.glb" aria-disabled="true">Download room.glb</a>
-      <a class="btn" id="btn-svg" href="#" download="floorplan.svg" aria-disabled="true">Download floorplan.svg</a>
-      <button type="button" id="btn-roomtwin" disabled>Export roomtwin.yaml</button>
+
+    <div class="topbar-right">
+      <button type="button" class="bar-btn" id="btn-load-scene">
+        <svg class="btn-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M2.5 5a1.5 1.5 0 0 1 1.5-1.5h2.5l1.2 1.5H12a1.5 1.5 0 0 1 1.5 1.5v5A1.5 1.5 0 0 1 12 13H4a1.5 1.5 0 0 1-1.5-1.5V5Z"/>
+        </svg>
+        Load scene.json
+      </button>
+      <input type="file" id="scene-json-input" accept=".json,application/json" class="hidden">
+
+      <button type="button" class="bar-btn" id="btn-composite" disabled>
+        <svg class="btn-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect x="2" y="2.5" width="12" height="11" rx="1.5"/>
+          <circle cx="5.5" cy="6" r="1.1"/>
+          <path d="M2.5 11.5 6 8l2.5 2.5L11 8l2.5 3"/>
+        </svg>
+        2D Composite
+      </button>
+
+      <a class="bar-btn" id="btn-glb" href="#" download="room.glb" aria-disabled="true">
+        <svg class="btn-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M8 2.2 13 5v6l-5 2.8L3 11V5l5-2.8Z"/>
+          <path d="M8 8v5.8M8 8l5-3M8 8 3 5"/>
+        </svg>
+        room.glb
+      </a>
+
+      <a class="bar-btn" id="btn-svg" href="#" download="floorplan.svg" aria-disabled="true">
+        <svg class="btn-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect x="2.2" y="2.2" width="11.6" height="11.6" rx="1.2"/>
+          <path d="M2.2 7.5h6v6.3M8.2 7.5h2.2M12.5 7.5h1.3"/>
+        </svg>
+        floorplan.svg
+      </a>
+
+      <button type="button" class="bar-btn" id="btn-roomtwin" disabled>
+        <svg class="btn-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M8 2.5v7.5m0 0-2.8-2.8M8 10l2.8-2.8"/>
+          <path d="M2.8 11.5v1a1.2 1.2 0 0 0 1.2 1.2h8a1.2 1.2 0 0 0 1.2-1.2v-1"/>
+        </svg>
+        roomtwin.yaml
+      </button>
+
+      <span class="topbar-divider" aria-hidden="true"></span>
+
+      <button type="button" class="icon-btn" id="btn-shortcuts" aria-label="Keyboard shortcuts" title="Keyboard shortcuts (?)">?</button>
+      <button type="button" class="icon-btn" id="btn-theme" aria-label="Toggle color theme" title="Toggle light/dark theme">
+        <svg id="theme-icon-sun" class="btn-icon hidden" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="8" cy="8" r="3"/>
+          <path d="M8 1.5v1.6M8 12.9v1.6M1.5 8h1.6M12.9 8h1.6M3.4 3.4l1.1 1.1M11.5 11.5l1.1 1.1M12.6 3.4l-1.1 1.1M4.5 11.5l-1.1 1.1"/>
+        </svg>
+        <svg id="theme-icon-moon" class="btn-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M13 9.7A5.5 5.5 0 0 1 6.3 3a5.5 5.5 0 1 0 6.7 6.7Z"/>
+        </svg>
+      </button>
     </div>
   </header>
 
   <div class="workspace">
+    <!-- Left Control Rail -->
     <aside class="sidebar">
-      <form id="scan-form" class="card">
-        <h2>1. Upload 1-4 Room Photos</h2>
-        <div id="dropzone" class="dropzone" tabindex="0" role="button" aria-label="Select 1 to 4 room photos">
-          <strong id="drop-label">Drop 1 to 4 photos here or click to browse</strong>
-          <p class="hint">JPEG, PNG, WebP, or HEIC. EXIF FOV is parsed automatically.</p>
-          <input type="file" id="photo-input" name="files" accept="image/*,.heic,.heif" multiple style="display:none">
+      <form id="scan-form" class="rail-section">
+        <div class="sec-head">
+          <h2 class="sec-title">01 / Source</h2>
+          <span class="sec-meta">1-4 photos</span>
         </div>
-        <div id="file-summary" class="hint" style="margin-bottom:0.6rem;">No files selected.</div>
+
+        <div id="dropzone" class="dropzone stage-dots" tabindex="0" role="button" aria-label="Select 1 to 4 room photos">
+          <svg class="dropzone-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M10 13.5V4m0 0-3.2 3.2M10 4l3.2 3.2"/>
+            <path d="M3.5 13.5v1.5a1.5 1.5 0 0 0 1.5 1.5h10a1.5 1.5 0 0 0 1.5-1.5v-1.5"/>
+          </svg>
+          <span class="dropzone-title" id="drop-label">Drop room photos or click to browse</span>
+          <span class="hint">JPEG, PNG, WebP, or HEIC. EXIF FOV parsed offline.</span>
+          <input type="file" id="photo-input" name="files" accept="image/*,.heic,.heif" multiple class="hidden">
+        </div>
+        <div id="file-summary" class="file-summary">No files selected.</div>
 
         <div class="field">
           <label for="categories-input">Target Categories</label>
           <input type="text" id="categories-input" name="categories"
                  value="sofa, desk, chair, table, cabinet, shelf, bookcase, bed, door, doorframe, counter, workbench">
         </div>
+
         <div class="field-row-2">
           <div class="field">
-            <label for="hfov-input">HFOV Override (deg)</label>
+            <label for="hfov-input">HFOV (deg)</label>
             <input type="number" id="hfov-input" name="hfov_override" min="5" max="165" step="0.1" placeholder="Auto EXIF">
           </div>
           <div class="field">
-            <label for="vfov-input">VFOV Override (deg)</label>
+            <label for="vfov-input">VFOV (deg)</label>
             <input type="number" id="vfov-input" name="vfov_override" min="5" max="165" step="0.1" placeholder="Auto EXIF">
           </div>
         </div>
-        <button type="submit" id="btn-scan" class="primary" style="width:100%;">Scan Room with Molmo3-4B</button>
+
+        <button type="submit" id="btn-scan" class="cta-btn">
+          <svg class="btn-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M2.5 5.5v-2a1 1 0 0 1 1-1h2M10.5 2.5h2a1 1 0 0 1 1 1v2M13.5 10.5v2a1 1 0 0 1-1 1h-2M5.5 13.5h-2a1 1 0 0 1-1-1v-2"/>
+            <path d="M3 8h10"/>
+          </svg>
+          Scan Room with Molmo3-4B
+        </button>
+
+        <div id="status-box" class="inline-alert" role="status" aria-live="polite">
+          Ready. Upload 1-4 overlapping room photos or load a saved scene.json.
+        </div>
       </form>
 
-      <div id="status-box" class="status-banner" role="status" aria-live="polite">
-        Ready. Upload 1-4 overlapping room photos to lift 3D furniture boxes and floor planes.
-      </div>
+      <section class="rail-section">
+        <div class="sec-head">
+          <h2 class="sec-title">02 / Calibration</h2>
+          <span id="scale-badge" class="sec-meta">1.0000x (uncalibrated)</span>
+        </div>
 
-      <section class="card">
-        <h2>2. Calibration Photo Clicker</h2>
         <div class="field-row-2">
           <div class="field">
             <label for="view-select">Photo Angle</label>
-            <select id="view-select"></select>
+            <div class="select-wrap">
+              <select id="view-select" class="custom-select"></select>
+              <svg class="select-chevron" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg>
+            </div>
           </div>
           <div class="field">
             <label for="plane-select">Click Plane</label>
-            <select id="plane-select">
-              <option value="auto">Auto (Box / Floor)</option>
-              <option value="vertical">Vertical (Door / Wall)</option>
-              <option value="floor">Floor Plane (y = 0)</option>
-            </select>
+            <div class="select-wrap">
+              <select id="plane-select" class="custom-select">
+                <option value="auto">Auto (Box / Floor)</option>
+                <option value="vertical">Vertical (Door / Wall)</option>
+                <option value="floor">Floor Plane (y = 0)</option>
+              </select>
+              <svg class="select-chevron" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg>
+            </div>
           </div>
         </div>
+
         <div class="photo-canvas-wrap">
           <canvas id="calib-canvas" width="640" height="480" aria-label="Calibration image canvas"></canvas>
         </div>
-        <p id="calib-hint" class="hint">Click two endpoints of a known object (e.g., an 80 cm doorframe).</p>
-        <div class="field-row-2" style="margin-top:0.55rem;">
+        <p id="calib-hint" class="hint">Click two endpoints of a known span (for example an 80 cm doorframe).</p>
+
+        <div class="field-row-2" style="margin-top:8px;">
           <div class="field">
             <label for="span-meters">Known Span (m)</label>
             <input type="number" id="span-meters" min="0.05" max="25" step="0.01" value="0.80">
           </div>
           <div class="field">
-            <label for="span-preset">Quick Presets</label>
-            <select id="span-preset">
-              <option value="">Custom</option>
-              <option value="0.80" selected>Interior Door (80 cm)</option>
-              <option value="0.90">Wide Door (90 cm)</option>
-              <option value="0.297">A4 Long Edge (29.7 cm)</option>
-              <option value="2.00">Door Height (200 cm)</option>
-            </select>
+            <label for="span-preset">Quick Preset</label>
+            <div class="select-wrap">
+              <select id="span-preset" class="custom-select">
+                <option value="">Custom</option>
+                <option value="0.80" selected>Interior Door (80 cm)</option>
+                <option value="0.90">Wide Door (90 cm)</option>
+                <option value="0.297">A4 Long Edge (29.7 cm)</option>
+                <option value="2.00">Door Height (200 cm)</option>
+              </select>
+              <svg class="select-chevron" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg>
+            </div>
           </div>
         </div>
-        <div class="field-row-2">
-          <button type="button" id="btn-apply-calib" class="primary" disabled>Apply 2-Point Scale</button>
-          <button type="button" id="btn-clear-clicks">Clear Points</button>
+
+        <div class="field-row-2" style="margin-bottom:0;">
+          <button type="button" id="btn-apply-calib" class="cta-btn" disabled>Apply 2-Point Scale</button>
+          <button type="button" id="btn-clear-clicks" class="bar-btn" style="height:34px;">Clear Points</button>
         </div>
-        <div id="scale-badge" class="hint">Scale: 1.0000x (uncalibrated)</div>
       </section>
+
+      <div class="rail-credit">
+        <span>Molmo3-4B · Local Offline</span>
+        <span>Booyaka101</span>
+      </div>
     </aside>
 
+    <!-- Center 3D Viewport -->
     <main class="viewport-col">
       <div id="three-stage">
         <div class="hud-bar">
           <div class="hud-group">
-            <button type="button" id="btn-reset-cam">Reset Orbit</button>
-            <button type="button" id="btn-top-view">Top-Down XZ</button>
-            <button type="button" id="btn-toggle-walls" aria-pressed="true">Walls: On</button>
+            <button type="button" class="bar-btn bar-btn-sm" id="btn-reset-cam">
+              <svg class="btn-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M3 8a5 5 0 1 1 1.5 3.6"/>
+                <path d="M3 5v3h3"/>
+              </svg>
+              Reset Orbit
+            </button>
+            <button type="button" class="bar-btn bar-btn-sm" id="btn-top-view">
+              <svg class="btn-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="2.5" y="2.5" width="11" height="11" rx="1.2"/>
+                <path d="M2.5 8h11M8 2.5v11"/>
+              </svg>
+              Top-Down XZ
+            </button>
+            <button type="button" class="bar-btn bar-btn-sm is-active" id="btn-toggle-walls" aria-pressed="true">
+              <svg class="btn-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="2.5" y="3" width="11" height="10" rx="1"/>
+                <path d="M6.2 3v10M9.8 3v10M2.5 8h11"/>
+              </svg>
+              Walls: On
+            </button>
           </div>
-          <div class="hud-group" id="viewport-legend">
-            <span class="pill">Drag green/amber/red candidate boxes on floor</span>
+          <div class="hud-group hud-legend" id="viewport-legend" aria-label="Viewport color key">
+            <span class="legend-item"><span class="legend-swatch legend-existing"></span>Existing</span>
+            <span class="legend-item"><span class="legend-swatch legend-clear"></span>Clear</span>
+            <span class="legend-item"><span class="legend-swatch legend-narrow"></span>Narrow</span>
+            <span class="legend-item"><span class="legend-swatch legend-blocked"></span>Blocked</span>
+            <span class="legend-item"><span class="legend-swatch legend-cam"></span>Cam</span>
           </div>
         </div>
       </div>
-      <div class="calibration-strip">
-        <span class="pill" id="strip-counts">0 objects | 0 walls | 0 doors</span>
-        <span class="pill" id="strip-fov">FOV: --</span>
-        <span class="hint" style="margin:0;">Walkway threshold: 0.60 m | Measurement tolerance: ±5 cm</span>
+
+      <!-- Hairline Metric Ledger -->
+      <div class="metric-bar" role="region" aria-label="Scene metrics">
+        <span id="strip-counts" class="sr-only">0 box(es) | 0 wall(s) | 0 door(s)</span>
+        <div class="metric-seg">
+          <span class="metric-k">Boxes</span>
+          <span class="metric-v" id="metric-boxes">0</span>
+        </div>
+        <div class="metric-seg">
+          <span class="metric-k">Walls</span>
+          <span class="metric-v" id="metric-walls">0</span>
+        </div>
+        <div class="metric-seg">
+          <span class="metric-k">Doors</span>
+          <span class="metric-v" id="metric-doors">0</span>
+        </div>
+        <div class="metric-seg">
+          <span class="metric-k">Scale</span>
+          <span class="metric-v" id="metric-scale">1.0000x</span>
+        </div>
+        <div class="metric-seg">
+          <span class="metric-k">FOV</span>
+          <span class="metric-v" id="strip-fov">--</span>
+        </div>
+        <div class="metric-seg">
+          <span class="metric-k">Walkway</span>
+          <span class="metric-v">&gt;= 0.60 m</span>
+        </div>
+        <div class="metric-seg">
+          <span class="metric-k">Tolerance</span>
+          <span class="metric-v">±5 cm</span>
+        </div>
       </div>
     </main>
 
+    <!-- Right Inspector Rail -->
     <aside class="inspector">
-      <form id="candidate-form" class="card">
-        <h2>3. Add Candidate Furniture</h2>
+      <form id="candidate-form" class="rail-section">
+        <div class="sec-head">
+          <h2 class="sec-title">03 / Candidate</h2>
+          <span class="sec-meta">Drag in 3D</span>
+        </div>
+
         <div class="field-row-2">
           <div class="field">
-            <label for="cand-preset">Furniture Preset</label>
-            <select id="cand-preset">
-              <option value="L-Desk,220,95,78">L-Desk (220x95x78 cm)</option>
-              <option value="Workbench,200,80,88">Workbench (200x80x88 cm)</option>
-              <option value="Dining Table,180,90,75">Dining Table (180x90x75 cm)</option>
-              <option value="Sofa,210,92,82">Sofa (210x92x82 cm)</option>
-              <option value="Bookshelf,120,40,200">Bookshelf (120x40x200 cm)</option>
-            </select>
+            <label for="cand-preset">Preset</label>
+            <div class="select-wrap">
+              <select id="cand-preset" class="custom-select">
+                <option value="L-Desk,220,95,78">L-Desk (220×95×78 cm)</option>
+                <option value="Workbench,200,80,88">Workbench (200×80×88 cm)</option>
+                <option value="Dining Table,180,90,75">Dining Table (180×90×75 cm)</option>
+                <option value="Sofa,210,92,82">Sofa (210×92×82 cm)</option>
+                <option value="Bookshelf,120,40,200">Bookshelf (120×40×200 cm)</option>
+              </select>
+              <svg class="select-chevron" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg>
+            </div>
           </div>
           <div class="field">
             <label for="cand-label">Label</label>
             <input type="text" id="cand-label" value="L-Desk" required>
           </div>
         </div>
+
         <div class="field-row">
           <div class="field">
             <label for="cand-w">W (cm)</label>
@@ -550,6 +1671,7 @@
             <input type="number" id="cand-h" min="5" max="500" step="1" value="78" required>
           </div>
         </div>
+
         <div class="field-row">
           <div class="field">
             <label for="cand-x">X (m)</label>
@@ -564,14 +1686,19 @@
             <input type="number" id="cand-yaw" step="0.1" value="0" required>
           </div>
         </div>
-        <button type="submit" id="btn-add-cand" class="primary" style="width:100%;" disabled>Place Candidate in 3D</button>
+
+        <button type="submit" id="btn-add-cand" class="cta-btn" disabled>Place Candidate in 3D</button>
       </form>
 
-      <form id="door-form" class="card">
-        <h2>Door-Swing Arc Check</h2>
+      <form id="door-form" class="rail-section">
+        <div class="sec-head">
+          <h2 class="sec-title">04 / Door Swing</h2>
+          <span class="sec-meta">Arc check</span>
+        </div>
+
         <div class="field-row-2">
           <div class="field">
-            <label for="door-radius">Swing Radius (cm)</label>
+            <label for="door-radius">Radius (cm)</label>
             <input type="number" id="door-radius" min="30" max="200" step="1" value="85" required>
           </div>
           <div class="field">
@@ -579,6 +1706,7 @@
             <input type="number" id="door-sweep" min="-180" max="180" step="5" value="90" required>
           </div>
         </div>
+
         <div class="field-row">
           <div class="field">
             <label for="door-hx">Hinge X (m)</label>
@@ -593,18 +1721,26 @@
             <input type="number" id="door-start" step="5" value="0" required>
           </div>
         </div>
-        <button type="submit" id="btn-add-door" style="width:100%;" disabled>Add / Update Door Swing</button>
+
+        <button type="submit" id="btn-add-door" class="bar-btn" style="width:100%;height:32px;" disabled>Add / Update Door Swing</button>
       </form>
 
-      <details class="card" id="delivery-card" open>
-        <summary>4. Delivery Clearance Path</summary>
+      <details class="rail-section" id="delivery-card" open>
+        <summary>
+          <span class="sec-title">05 / Delivery Path</span>
+          <svg class="summary-chevron" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg>
+        </summary>
         <form id="delivery-form">
           <div class="field">
             <label for="deliv-target">Target Item</label>
-            <select id="deliv-target">
-              <option value="custom">Custom Dimensions (W/D/H cm)</option>
-            </select>
+            <div class="select-wrap">
+              <select id="deliv-target" class="custom-select">
+                <option value="custom">Custom Dimensions (W/D/H cm)</option>
+              </select>
+              <svg class="select-chevron" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg>
+            </div>
           </div>
+
           <div class="field-row" id="deliv-custom-dims">
             <div class="field">
               <label for="deliv-w">W (cm)</label>
@@ -619,9 +1755,10 @@
               <input type="number" id="deliv-h" min="5" max="500" step="1" value="82" required>
             </div>
           </div>
-          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.3rem;gap:0.5rem;">
-            <span style="font-size:0.78rem;font-weight:600;color:var(--text-muted);">Start Pose</span>
-            <button type="button" id="btn-deliv-use-door" style="min-height:28px;padding:0.2rem 0.55rem;font-size:0.76rem;">Use Doorway</button>
+
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:5px;gap:6px;">
+            <span class="group-label">Start Pose</span>
+            <button type="button" id="btn-deliv-use-door" class="bar-btn bar-btn-sm">Use Doorway</button>
           </div>
           <div class="field-row">
             <div class="field">
@@ -637,7 +1774,8 @@
               <input type="number" id="deliv-start-yaw" step="0.1" value="0" required>
             </div>
           </div>
-          <div style="font-size:0.78rem;font-weight:600;color:var(--text-muted);margin-bottom:0.3rem;">Goal Override (optional)</div>
+
+          <div class="group-label" style="margin-bottom:5px;">Goal Override (optional)</div>
           <div class="field-row">
             <div class="field">
               <label for="deliv-goal-x">Goal X</label>
@@ -652,98 +1790,233 @@
               <input type="number" id="deliv-goal-yaw" step="0.1" placeholder="Auto">
             </div>
           </div>
+
           <div class="field">
             <label for="deliv-ceiling">Ceiling Height (m)</label>
             <input type="number" id="deliv-ceiling" min="0.6" max="15" step="0.05" value="2.40" required>
           </div>
-          <label class="field-check" for="deliv-allow-tilt">
-            <input type="checkbox" id="deliv-allow-tilt" checked>
-            Allow Tilt (roll / pitch)
+
+          <label class="switch-row" for="deliv-allow-tilt">
+            <span>Allow tilt (roll / pitch)</span>
+            <span class="sw-control">
+              <input type="checkbox" class="sw-input" id="deliv-allow-tilt" checked>
+              <span class="sw-track"><span class="sw-thumb"></span></span>
+            </span>
           </label>
-          <label class="field-check" for="deliv-include-doors">
-            <input type="checkbox" id="deliv-include-doors">
-            Include Door Swings
+          <label class="switch-row" for="deliv-include-doors" style="margin-bottom:8px;">
+            <span>Include door swings</span>
+            <span class="sw-control">
+              <input type="checkbox" class="sw-input" id="deliv-include-doors">
+              <span class="sw-track"><span class="sw-thumb"></span></span>
+            </span>
           </label>
-          <div class="field-row-2" style="margin-top:0.5rem;">
-            <button type="submit" id="btn-plan-delivery" class="primary" disabled>Plan Delivery Path</button>
-            <button type="button" id="btn-clear-delivery" disabled>Clear Path</button>
+
+          <div class="field-row-2" style="margin-bottom:0;">
+            <button type="submit" id="btn-plan-delivery" class="cta-btn" disabled>Plan Path</button>
+            <button type="button" id="btn-clear-delivery" class="bar-btn" style="height:34px;" disabled>Clear Path</button>
           </div>
         </form>
-        <div id="deliv-result" style="display:none;margin-top:0.65rem;">
+
+        <div id="deliv-result" style="display:none;margin-top:9px;">
           <div id="deliv-summary" class="alert-card"></div>
-          <div id="deliv-scrubber-wrap" style="display:none;margin-top:0.65rem;">
-            <label for="deliv-pose-slider" style="display:flex;justify-content:space-between;margin-bottom:0.2rem;">
+          <div id="deliv-scrubber-wrap" style="display:none;margin-top:8px;">
+            <label for="deliv-pose-slider" style="display:flex;justify-content:space-between;margin-bottom:2px;">
               <span>Step Pose</span>
-              <span id="deliv-pose-index">0 / 0</span>
+              <span id="deliv-pose-index" class="mono">0 / 0</span>
             </label>
             <input type="range" id="deliv-pose-slider" min="0" max="0" step="1" value="0">
-            <div id="deliv-pose-readout" class="hint"></div>
+            <div id="deliv-pose-readout" class="pose-readout"></div>
           </div>
         </div>
       </details>
 
-      <section class="card">
-        <h2>Clearance &amp; Collision Alerts</h2>
-        <div id="alerts-list" style="display:flex;flex-direction:column;gap:0.45rem;">
-          <div class="hint">No room scanned yet.</div>
+      <section class="rail-section">
+        <div class="sec-head">
+          <h2 class="sec-title">06 / Alerts</h2>
+          <span id="alerts-count" class="sec-meta">0</span>
+        </div>
+        <div id="alerts-list" style="display:flex;flex-direction:column;gap:6px;">
+          <div class="hint" style="margin:0;">No room scanned yet.</div>
         </div>
       </section>
 
-      <section class="card">
-        <h2>Scene Objects</h2>
+      <section class="rail-section">
+        <div class="sec-head">
+          <h2 class="sec-title">07 / Scene Objects</h2>
+          <span id="objects-count" class="sec-meta">0</span>
+        </div>
+        <div class="search-wrap">
+          <svg class="search-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="7" cy="7" r="4.2"/>
+            <path d="m10.3 10.3 3.2 3.2"/>
+          </svg>
+          <input type="search" id="objects-filter" placeholder="Filter objects..." aria-label="Filter scene objects">
+          <kbd aria-hidden="true">/</kbd>
+        </div>
         <ul id="objects-list" class="item-list"></ul>
+        <div id="objects-empty" class="hint" style="margin-top:4px;">No objects in scene.</div>
       </section>
     </aside>
   </div>
 </div>
 
+<!-- Occluded 2D Composite Dialog -->
 <dialog id="composite-dialog" aria-labelledby="composite-title">
-  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.75rem;gap:0.5rem;">
-    <h2 id="composite-title" style="margin:0;font-size:1.05rem;">Occluded 2D Photo Composite Preview</h2>
-    <div style="display:flex;gap:0.5rem;align-items:center;">
-      <select id="composite-view-select" aria-label="Composite camera angle"></select>
-      <button type="button" id="btn-close-dialog">Close</button>
+  <div class="dialog-head">
+    <h2 id="composite-title" class="dialog-title">Occluded 2D Photo Composite Preview</h2>
+    <div style="display:flex;gap:8px;align-items:center;">
+      <div class="select-wrap" style="min-width:160px;">
+        <select id="composite-view-select" class="custom-select" aria-label="Composite camera angle"></select>
+        <svg class="select-chevron" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg>
+      </div>
+      <button type="button" class="bar-btn" id="btn-close-dialog">Close</button>
     </div>
   </div>
-  <img id="composite-img" alt="Candidate furniture composited behind foreground masks">
+  <div class="dialog-body">
+    <img id="composite-img" alt="Candidate furniture composited behind foreground masks">
+  </div>
 </dialog>
 
+<!-- RoomTwin Export Dialog -->
 <dialog id="roomtwin-dialog" aria-labelledby="roomtwin-title">
-  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.75rem;gap:0.5rem;">
-    <h2 id="roomtwin-title" style="margin:0;font-size:1.05rem;">Export RoomTwin YAML</h2>
-    <button type="button" id="btn-close-roomtwin">Close</button>
+  <div class="dialog-head">
+    <h2 id="roomtwin-title" class="dialog-title">Export RoomTwin YAML</h2>
+    <button type="button" class="bar-btn bar-btn-sm" id="btn-close-roomtwin">Close</button>
   </div>
-  <div class="field">
-    <label for="rt-splat">Splat URL</label>
-    <input type="text" id="rt-splat" value="/local/roomtwin/room.spz" placeholder="/local/roomtwin/room.spz">
-    <p class="hint">Supported: .spz, .ply, .splat, .ksplat, .sog, .rad</p>
-  </div>
-  <div class="field-row-2">
+  <div class="dialog-body">
     <div class="field">
-      <label for="rt-frame">Coordinate Frame</label>
-      <select id="rt-frame">
-        <option value="room" selected>room (Y-up metric)</option>
-        <option value="capture">capture (raw view-0)</option>
-      </select>
+      <label for="rt-splat">Splat URL</label>
+      <input type="text" id="rt-splat" class="mono" value="/local/roomtwin/room.spz" placeholder="/local/roomtwin/room.spz">
+      <p class="hint">Supported: .spz, .ply, .splat, .ksplat, .sog, .rad</p>
     </div>
-    <div class="field">
-      <label for="rt-ceiling-cut">Ceiling Cut (m, optional)</label>
-      <input type="number" id="rt-ceiling-cut" min="0" step="0.05" placeholder="Auto">
+    <div class="field-row-2">
+      <div class="field">
+        <label for="rt-frame">Coordinate Frame</label>
+        <div class="select-wrap">
+          <select id="rt-frame" class="custom-select">
+            <option value="room" selected>room (Y-up metric)</option>
+            <option value="capture">capture (raw view-0)</option>
+          </select>
+          <svg class="select-chevron" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg>
+        </div>
+      </div>
+      <div class="field">
+        <label for="rt-ceiling-cut">Ceiling Cut (m)</label>
+        <input type="number" id="rt-ceiling-cut" min="0" step="0.05" placeholder="Auto">
+      </div>
     </div>
+    <label class="switch-row" for="rt-include-candidates">
+      <span>Include candidate boxes as RoomTwin pins</span>
+      <span class="sw-control">
+        <input type="checkbox" class="sw-input" id="rt-include-candidates">
+        <span class="sw-track"><span class="sw-thumb"></span></span>
+      </span>
+    </label>
+    <p id="rt-url-preview" class="url-preview"></p>
   </div>
-  <label class="field-check" for="rt-include-candidates">
-    <input type="checkbox" id="rt-include-candidates">
-    Include candidate boxes as RoomTwin pins
-  </label>
-  <p id="rt-url-preview" class="hint" style="word-break:break-all;margin-bottom:0.75rem;"></p>
-  <div style="display:flex;justify-content:flex-end;gap:0.5rem;">
-    <a class="btn primary" id="roomtwin-download-link" href="#" download="roomtwin.yaml" aria-disabled="true">Download roomtwin.yaml</a>
+  <div class="dialog-footer">
+    <a class="cta-btn" style="width:auto;padding:0 16px;" id="roomtwin-download-link" href="#" download="roomtwin.yaml" aria-disabled="true">Download roomtwin.yaml</a>
   </div>
 </dialog>
+
+<!-- Keyboard Shortcuts Popover -->
+<div id="shortcuts-popover" class="shortcuts-popover hidden" role="dialog" aria-label="Keyboard shortcuts">
+  <h2>
+    <span>Keyboard Shortcuts</span>
+    <button type="button" class="bar-btn bar-btn-sm" id="btn-close-shortcuts" aria-label="Close shortcuts">Esc</button>
+  </h2>
+  <div class="shortcut-row">
+    <span>Run active action</span>
+    <span class="shortcut-keys"><kbd>Ctrl</kbd><kbd>Enter</kbd></span>
+  </div>
+  <div class="shortcut-row">
+    <span>Filter scene objects</span>
+    <span class="shortcut-keys"><kbd>/</kbd></span>
+  </div>
+  <div class="shortcut-row">
+    <span>Toggle shortcuts</span>
+    <span class="shortcut-keys"><kbd>?</kbd></span>
+  </div>
+  <div class="shortcut-row">
+    <span>Close dialog or popover</span>
+    <span class="shortcut-keys"><kbd>Escape</kbd></span>
+  </div>
+</div>
 
 <script type="module">
   import * as THREE from 'three';
   import { OrbitControls } from '/static/vendor/OrbitControls.js';
+
+  const THEME_STORAGE_KEY = 'booyaka:theme';
+
+  const PALETTES = {
+    light: {
+      viewportBg: 0xf4f4f6,
+      gridMajor: 0xc8c8d0,
+      gridMinor: 0xe2e2e7,
+      wall: 0x71717a,
+      wallOpacity: 0.22,
+      existing: 0x0369a1,
+      door: 0x0f766e,
+      clear: 0x15803d,
+      amber: 0xb45309,
+      red: 0xdc2626,
+      swingNormal: 0x0369a1,
+      swingHit: 0xdc2626,
+      camera: 0xd94e2a,
+      deliveryOk: 0x0369a1,
+      deliveryTilt: 0xb45309,
+      deliveryBlocked: 0xdc2626,
+      ambientIntensity: 0.92,
+      dirIntensity: 0.72,
+      canvasBg: '#f1f1f3',
+      canvasGrid: 'rgba(15, 15, 20, 0.08)',
+      canvasEmptyText: '#71717a',
+      canvasDotFill: 'rgba(255, 255, 255, 0.92)',
+      canvasDotStroke: '#0369a1',
+      canvasLabelBg: 'rgba(17, 17, 19, 0.80)',
+      canvasLabelText: '#f4f4f6',
+      canvasPick: '#d94e2a',
+      canvasPickHalo: 'rgba(255, 255, 255, 0.92)',
+    },
+    dark: {
+      viewportBg: 0x0c0c0d,
+      gridMajor: 0x2c2c32,
+      gridMinor: 0x1b1b1f,
+      wall: 0xa1a1aa,
+      wallOpacity: 0.22,
+      existing: 0x60a5fa,
+      door: 0x2dd4bf,
+      clear: 0x34d399,
+      amber: 0xfbbf24,
+      red: 0xf87171,
+      swingNormal: 0x60a5fa,
+      swingHit: 0xf87171,
+      camera: 0xf06a43,
+      deliveryOk: 0x60a5fa,
+      deliveryTilt: 0xfbbf24,
+      deliveryBlocked: 0xf87171,
+      ambientIntensity: 0.78,
+      dirIntensity: 0.85,
+      canvasBg: '#131315',
+      canvasGrid: 'rgba(255, 255, 255, 0.07)',
+      canvasEmptyText: '#7c7c86',
+      canvasDotFill: 'rgba(12, 12, 13, 0.88)',
+      canvasDotStroke: '#60a5fa',
+      canvasLabelBg: 'rgba(12, 12, 13, 0.82)',
+      canvasLabelText: '#f4f4f6',
+      canvasPick: '#f06a43',
+      canvasPickHalo: 'rgba(12, 12, 13, 0.90)',
+    },
+  };
+
+  function getActiveTheme() {
+    return document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light';
+  }
+
+  function getPalette() {
+    return PALETTES[getActiveTheme()];
+  }
 
   const state = {
     sessionId: null,
@@ -759,6 +2032,12 @@
 
   // --- DOM refs ---
   const elHealth = document.getElementById('health-pill');
+  const elHealthText = document.getElementById('health-text');
+  const elThemeBtn = document.getElementById('btn-theme');
+  const elThemeSun = document.getElementById('theme-icon-sun');
+  const elThemeMoon = document.getElementById('theme-icon-moon');
+  const elShortcutsBtn = document.getElementById('btn-shortcuts');
+  const elShortcutsPop = document.getElementById('shortcuts-popover');
   const elStatus = document.getElementById('status-box');
   const elDrop = document.getElementById('dropzone');
   const elFileInput = document.getElementById('photo-input');
@@ -780,7 +2059,11 @@
   const elDoorForm = document.getElementById('door-form');
   const elBtnAddDoor = document.getElementById('btn-add-door');
   const elAlertsList = document.getElementById('alerts-list');
+  const elAlertsCount = document.getElementById('alerts-count');
   const elObjectsList = document.getElementById('objects-list');
+  const elObjectsCount = document.getElementById('objects-count');
+  const elObjectsFilter = document.getElementById('objects-filter');
+  const elObjectsEmpty = document.getElementById('objects-empty');
   const elBtnGlb = document.getElementById('btn-glb');
   const elBtnSvg = document.getElementById('btn-svg');
   const elBtnRoomTwin = document.getElementById('btn-roomtwin');
@@ -822,10 +2105,18 @@
   const elCompView = document.getElementById('composite-view-select');
   const elStripCounts = document.getElementById('strip-counts');
   const elStripFov = document.getElementById('strip-fov');
+  const elMetricBoxes = document.getElementById('metric-boxes');
+  const elMetricWalls = document.getElementById('metric-walls');
+  const elMetricDoors = document.getElementById('metric-doors');
+  const elMetricScale = document.getElementById('metric-scale');
 
-  function setStatus(msg, isError = false) {
+  function setStatus(msg, tone = 'info') {
+    const resolved = tone === true ? 'error' : (tone === false ? 'info' : tone);
     elStatus.textContent = msg;
-    elStatus.classList.toggle('error', isError);
+    elStatus.classList.toggle('error', resolved === 'error');
+    elStatus.classList.toggle('is-err', resolved === 'error');
+    elStatus.classList.toggle('is-ok', resolved === 'ok');
+    elStatus.classList.toggle('is-warn', resolved === 'warn');
   }
 
   async function apiJson(url, options) {
@@ -855,8 +2146,9 @@
   renderer.setSize(stage.clientWidth, stage.clientHeight);
   stage.appendChild(renderer.domElement);
 
+  const initialPalette = getPalette();
   const scene3d = new THREE.Scene();
-  scene3d.background = new THREE.Color(0x090e1a);
+  scene3d.background = new THREE.Color(initialPalette.viewportBg);
   const camera = new THREE.PerspectiveCamera(52, stage.clientWidth / Math.max(1, stage.clientHeight), 0.05, 100);
   camera.position.set(2.8, 3.0, 2.2);
 
@@ -864,12 +2156,13 @@
   controls.enableDamping = true;
   controls.target.set(0, 0.5, -2.0);
 
-  scene3d.add(new THREE.AmbientLight(0xffffff, 0.75));
-  const dirLight = new THREE.DirectionalLight(0xffffff, 0.85);
+  const ambientLight = new THREE.AmbientLight(0xffffff, initialPalette.ambientIntensity);
+  scene3d.add(ambientLight);
+  const dirLight = new THREE.DirectionalLight(0xffffff, initialPalette.dirIntensity);
   dirLight.position.set(4, 8, 5);
   scene3d.add(dirLight);
 
-  const gridHelper = new THREE.GridHelper(16, 32, 0x334155, 0x1e293b);
+  let gridHelper = new THREE.GridHelper(16, 32, initialPalette.gridMajor, initialPalette.gridMinor);
   scene3d.add(gridHelper);
   const roomGroup = new THREE.Group();
   scene3d.add(roomGroup);
@@ -885,6 +2178,80 @@
   let dragMoved = false;
   let dragOffsetXZ = new THREE.Vector2();
   let photoLoadSeq = 0;
+
+  function syncThemeIcons(theme) {
+    const isDark = theme === 'dark';
+    elThemeSun.classList.toggle('hidden', !isDark);
+    elThemeMoon.classList.toggle('hidden', isDark);
+    elThemeBtn.title = isDark ? 'Switch to light theme (Pure Paper)' : 'Switch to dark theme (Crisp Obsidian)';
+    elThemeBtn.setAttribute('aria-label', elThemeBtn.title);
+  }
+
+  function applyTheme(theme, persist = false) {
+    const next = theme === 'dark' ? 'dark' : 'light';
+    document.documentElement.dataset.theme = next;
+    if (persist) {
+      try {
+        localStorage.setItem(THEME_STORAGE_KEY, next);
+      } catch {
+        // Ignore storage errors in restricted contexts.
+      }
+    }
+    syncThemeIcons(next);
+
+    const pal = PALETTES[next];
+    scene3d.background.setHex(pal.viewportBg);
+    ambientLight.intensity = pal.ambientIntensity;
+    dirLight.intensity = pal.dirIntensity;
+
+    if (gridHelper) {
+      scene3d.remove(gridHelper);
+      disposeObject3D(gridHelper);
+    }
+    gridHelper = new THREE.GridHelper(16, 32, pal.gridMajor, pal.gridMinor);
+    scene3d.add(gridHelper);
+
+    if (state.scene) {
+      renderThreeScene(state.scene);
+    }
+    if (state.delivery) {
+      const prevStep = parseInt(elDelivSlider.value, 10) || 0;
+      renderDeliveryPath(state.delivery.result, state.delivery.dims);
+      if (state.delivery.result?.waypoints?.length) {
+        elDelivSlider.value = String(Math.min(prevStep, state.delivery.result.waypoints.length - 1));
+        updateDeliveryGhost(parseInt(elDelivSlider.value, 10) || 0);
+      }
+    }
+    drawCalibrationCanvas();
+  }
+
+  syncThemeIcons(getActiveTheme());
+  elThemeBtn.addEventListener('click', () => {
+    applyTheme(getActiveTheme() === 'dark' ? 'light' : 'dark', true);
+  });
+
+  if (window.matchMedia) {
+    const mq = window.matchMedia('(prefers-color-scheme: dark)');
+    const onSchemeChange = (ev) => {
+      let stored = null;
+      try {
+        stored = localStorage.getItem(THEME_STORAGE_KEY);
+      } catch {
+        stored = null;
+      }
+      if (stored !== 'light' && stored !== 'dark') {
+        applyTheme(ev.matches ? 'dark' : 'light', false);
+      }
+    };
+    if (mq.addEventListener) mq.addEventListener('change', onSchemeChange);
+  }
+
+  window.addEventListener('message', (ev) => {
+    if (ev.origin !== window.location.origin) return;
+    if (ev.data && ev.data.type === 'booyaka:theme' && (ev.data.theme === 'light' || ev.data.theme === 'dark')) {
+      applyTheme(ev.data.theme, false);
+    }
+  });
 
   function resizeThree() {
     const w = stage.clientWidth;
@@ -983,6 +2350,7 @@
   function renderThreeScene(data) {
     clearGroup(roomGroup);
     draggableMeshes.length = 0;
+    const pal = getPalette();
 
     const sevMap = {};
     const doorHitIds = new Set();
@@ -999,9 +2367,9 @@
         const mat4 = new THREE.Matrix4().makeBasis(tangent, up, n);
         const geom = new THREE.BoxGeometry(w.width, w.height, 0.06);
         const mat = new THREE.MeshStandardMaterial({
-          color: 0x94a3b8,
+          color: pal.wall,
           transparent: true,
-          opacity: 0.25,
+          opacity: pal.wallOpacity,
           roughness: 0.9,
         });
         const mesh = new THREE.Mesh(geom, mat);
@@ -1013,14 +2381,14 @@
 
     for (const box of data.boxes || []) {
       const geom = new THREE.BoxGeometry(box.size[0], box.size[1], box.size[2]);
-      let colorHex = 0x60a5fa;
-      let opacity = 0.52;
+      let colorHex = pal.existing;
+      let opacity = getActiveTheme() === 'light' ? 0.36 : 0.46;
       if (box.kind === 'candidate') {
         const sev = sevMap[box.id];
-        colorHex = sev === 'red' ? 0xef4444 : (sev === 'amber' ? 0xf59e0b : 0x22c55e);
-        opacity = 0.72;
+        colorHex = sev === 'red' ? pal.red : (sev === 'amber' ? pal.amber : pal.clear);
+        opacity = getActiveTheme() === 'light' ? 0.52 : 0.68;
       } else if (box.label.toLowerCase().includes('door')) {
-        colorHex = 0x2dd4bf;
+        colorHex = pal.door;
       }
       const mat = new THREE.MeshStandardMaterial({
         color: colorHex,
@@ -1064,13 +2432,12 @@
       shape.absarc(0, 0, sw.radius_m, a0, a1, sw.sweep_deg < 0);
       shape.lineTo(0, 0);
       const geom = new THREE.ShapeGeometry(shape, 28);
-      // Shape is in XY; rotate +90deg around X so +Y -> +Z in XZ floor plane
       geom.rotateX(Math.PI / 2);
       const hit = doorHitIds.has(sw.id);
       const mat = new THREE.MeshBasicMaterial({
-        color: hit ? 0xef4444 : 0x38bdf8,
+        color: hit ? pal.swingHit : pal.swingNormal,
         transparent: true,
-        opacity: hit ? 0.42 : 0.25,
+        opacity: hit ? 0.36 : 0.22,
         side: THREE.DoubleSide,
       });
       const wedge = new THREE.Mesh(geom, mat);
@@ -1082,7 +2449,7 @@
     for (const cam of data.camera_poses || []) {
       const cone = new THREE.Mesh(
         new THREE.ConeGeometry(0.14, 0.28, 4),
-        new THREE.MeshBasicMaterial({ color: 0xfacc15, wireframe: true })
+        new THREE.MeshBasicMaterial({ color: pal.camera, wireframe: true })
       );
       const R = cam.R_cam_to_room;
       const m4 = new THREE.Matrix4().set(
@@ -1102,50 +2469,98 @@
   function drawCalibrationCanvas() {
     const w = elCanvas.width;
     const h = elCanvas.height;
+    const pal = getPalette();
     ctx2d.clearRect(0, 0, w, h);
-    ctx2d.fillStyle = '#020617';
+    ctx2d.fillStyle = pal.canvasBg;
     ctx2d.fillRect(0, 0, w, h);
-    if (!state.photoImg) return;
+
+    if (!state.photoImg) {
+      ctx2d.strokeStyle = pal.canvasGrid;
+      ctx2d.lineWidth = 1;
+      for (let x = 40; x < w; x += 40) {
+        ctx2d.beginPath();
+        ctx2d.moveTo(x, 0);
+        ctx2d.lineTo(x, h);
+        ctx2d.stroke();
+      }
+      for (let y = 40; y < h; y += 40) {
+        ctx2d.beginPath();
+        ctx2d.moveTo(0, y);
+        ctx2d.lineTo(w, y);
+        ctx2d.stroke();
+      }
+      ctx2d.font = '600 13px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
+      ctx2d.fillStyle = pal.canvasEmptyText;
+      ctx2d.textAlign = 'center';
+      ctx2d.textBaseline = 'middle';
+      ctx2d.fillText('No photo loaded', w * 0.5, h * 0.5 - 10);
+      ctx2d.font = '400 11px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
+      ctx2d.fillText('Scan photos or load scene.json', w * 0.5, h * 0.5 + 12);
+      ctx2d.textAlign = 'left';
+      ctx2d.textBaseline = 'alphabetic';
+      return;
+    }
+
     ctx2d.drawImage(state.photoImg, 0, 0, w, h);
 
     if (state.scene) {
       const photoMeta = (state.scene.photos || [])[state.activeView];
       const sx = photoMeta ? w / photoMeta.width : 1;
       const sy = photoMeta ? h / photoMeta.height : 1;
+      ctx2d.font = '600 11.5px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
       for (const b of state.scene.boxes || []) {
         if (b.kind !== 'existing' || b.view_index !== state.activeView || !b.center_2d) continue;
         const px = b.center_2d[0] * sx;
         const py = b.center_2d[1] * sy;
-        ctx2d.fillStyle = 'rgba(15, 23, 42, 0.85)';
-        ctx2d.strokeStyle = '#38bdf8';
-        ctx2d.lineWidth = 1.5;
+        ctx2d.fillStyle = pal.canvasDotFill;
+        ctx2d.strokeStyle = pal.canvasDotStroke;
+        ctx2d.lineWidth = 1.75;
         ctx2d.beginPath();
         ctx2d.arc(px, py, 5, 0, Math.PI * 2);
         ctx2d.fill();
         ctx2d.stroke();
-        ctx2d.font = '600 12px system-ui, sans-serif';
-        ctx2d.fillStyle = '#f8fafc';
-        ctx2d.fillText(`${b.label} (${b.size[0].toFixed(2)}m)`, px + 8, py + 4);
+
+        const label = `${b.label} (${b.size[0].toFixed(2)}m)`;
+        const tw = ctx2d.measureText(label).width;
+        const lx = Math.min(w - tw - 12, px + 9);
+        const ly = Math.max(18, Math.min(h - 6, py + 4));
+        ctx2d.fillStyle = pal.canvasLabelBg;
+        ctx2d.fillRect(lx - 4, ly - 12, tw + 8, 16);
+        ctx2d.fillStyle = pal.canvasLabelText;
+        ctx2d.fillText(label, lx, ly);
       }
     }
 
     if (state.clicks.length) {
-      ctx2d.strokeStyle = '#facc15';
-      ctx2d.fillStyle = '#facc15';
-      ctx2d.lineWidth = 2.5;
-      for (const pt of state.clicks) {
-        ctx2d.beginPath();
-        ctx2d.arc(pt.cx, pt.cy, 6, 0, Math.PI * 2);
-        ctx2d.fill();
-      }
       if (state.clicks.length === 2) {
+        ctx2d.lineWidth = 4.5;
+        ctx2d.strokeStyle = pal.canvasPickHalo;
+        ctx2d.beginPath();
+        ctx2d.moveTo(state.clicks[0].cx, state.clicks[0].cy);
+        ctx2d.lineTo(state.clicks[1].cx, state.clicks[1].cy);
+        ctx2d.stroke();
+
+        ctx2d.lineWidth = 2.5;
+        ctx2d.strokeStyle = pal.canvasPick;
         ctx2d.beginPath();
         ctx2d.moveTo(state.clicks[0].cx, state.clicks[0].cy);
         ctx2d.lineTo(state.clicks[1].cx, state.clicks[1].cy);
         ctx2d.stroke();
       }
+      for (const pt of state.clicks) {
+        ctx2d.fillStyle = pal.canvasPickHalo;
+        ctx2d.beginPath();
+        ctx2d.arc(pt.cx, pt.cy, 7.5, 0, Math.PI * 2);
+        ctx2d.fill();
+        ctx2d.fillStyle = pal.canvasPick;
+        ctx2d.beginPath();
+        ctx2d.arc(pt.cx, pt.cy, 5, 0, Math.PI * 2);
+        ctx2d.fill();
+      }
     }
   }
+
+  drawCalibrationCanvas();
 
   async function loadPhotoIntoCanvas(viewIndex) {
     const seq = ++photoLoadSeq;
@@ -1156,7 +2571,7 @@
     const photos = state.scene?.photos || [];
     const meta = photos[viewIndex];
     if (!meta) return;
-    elStripFov.textContent = `FOV: ${meta.hfov_deg.toFixed(1)}° × ${meta.vfov_deg.toFixed(1)}° (${meta.fov_source})`;
+    elStripFov.textContent = `${meta.hfov_deg.toFixed(1)}° × ${meta.vfov_deg.toFixed(1)}° (${meta.fov_source})`;
 
     const img = new Image();
     img.onload = () => {
@@ -1171,7 +2586,7 @@
     img.onerror = () => {
       if (seq !== photoLoadSeq) return;
       elCanvas.dataset.loaded = '0';
-      setStatus('Failed to load photo into calibration canvas.', true);
+      setStatus('Failed to load photo into calibration canvas.', 'error');
     };
     img.src = meta.url;
   }
@@ -1204,7 +2619,7 @@
     if (!state.sessionId || state.clicks.length !== 2) return;
     const known = parseFloat(elSpanMeters.value);
     if (!Number.isFinite(known) || known <= 0) {
-      setStatus('Enter a valid positive known span in meters.', true);
+      setStatus('Enter a valid positive known span in meters.', 'error');
       return;
     }
     try {
@@ -1221,9 +2636,9 @@
         }),
       });
       applySceneUpdate(body, false);
-      setStatus(`Calibrated metric scale to ${body.scale.toFixed(4)}x (${known.toFixed(2)} m span).`);
+      setStatus(`Calibrated metric scale to ${body.scale.toFixed(4)}x (${known.toFixed(2)} m span).`, 'ok');
     } catch (err) {
-      setStatus(err.message || 'Calibration failed.', true);
+      setStatus(err.message || 'Calibration failed.', 'error');
     }
   });
 
@@ -1305,7 +2720,7 @@
     const cands = (data.boxes || []).filter((b) => b.kind === 'candidate');
     elDelivTarget.innerHTML = '';
     for (const c of cands) {
-      const dimsLabel = `${Math.round(c.size[0] * 100)}x${Math.round(c.size[2] * 100)}x${Math.round(c.size[1] * 100)} cm`;
+      const dimsLabel = `${Math.round(c.size[0] * 100)}×${Math.round(c.size[2] * 100)}×${Math.round(c.size[1] * 100)} cm`;
       elDelivTarget.add(new Option(`${c.label} (${dimsLabel})`, c.id));
     }
     elDelivTarget.add(new Option('Custom Dimensions (W/D/H cm)', 'custom'));
@@ -1345,8 +2760,8 @@
     elDelivPoseIndex.textContent = `${idx} / ${maxIdx}`;
     const clr = result.min_clearance_m == null ? 'n/a' : `${result.min_clearance_m.toFixed(2)} m`;
     elDelivPoseReadout.textContent =
-      `x: ${wp.x.toFixed(2)} m, z: ${wp.z.toFixed(2)} m, yaw: ${(wp.yaw_deg || 0).toFixed(1)}°, ` +
-      `tilt_axis: ${wp.tilt_axis || 'none'}, tilt_deg: ${(wp.tilt_deg || 0).toFixed(1)}°, min_clearance_m: ${clr}`;
+      `x ${wp.x.toFixed(2)}m · z ${wp.z.toFixed(2)}m · yaw ${(wp.yaw_deg || 0).toFixed(1)}° · ` +
+      `tilt ${wp.tilt_axis || 'none'} ${(wp.tilt_deg || 0).toFixed(1)}° · min clr ${clr}`;
     elDelivSlider.setAttribute(
       'aria-valuetext',
       `Step ${idx} of ${maxIdx}: x ${wp.x.toFixed(2)}, z ${wp.z.toFixed(2)}, yaw ${(wp.yaw_deg || 0).toFixed(1)} deg, tilt ${wp.tilt_axis || 'none'} ${(wp.tilt_deg || 0).toFixed(1)} deg`
@@ -1359,6 +2774,7 @@
     state.delivery = { result, dims };
     elBtnClearDeliv.disabled = false;
     elDelivResult.style.display = 'block';
+    const pal = getPalette();
 
     const waypoints = result.waypoints || [];
     const footprint = result.swept_footprint_xz || [];
@@ -1373,7 +2789,7 @@
       const polyGeom = new THREE.ShapeGeometry(shape);
       polyGeom.rotateX(Math.PI / 2);
       const polyMat = new THREE.MeshBasicMaterial({
-        color: result.reachable ? 0x22d3ee : 0xef4444,
+        color: result.reachable ? pal.deliveryOk : pal.deliveryBlocked,
         transparent: true,
         opacity: 0.2,
         side: THREE.DoubleSide,
@@ -1387,13 +2803,13 @@
     if (waypoints.length >= 2) {
       const pts = waypoints.map((wp) => new THREE.Vector3(wp.x, 0.055, wp.z));
       const lineGeom = new THREE.BufferGeometry().setFromPoints(pts);
-      const lineMat = new THREE.LineBasicMaterial({ color: 0x22d3ee });
+      const lineMat = new THREE.LineBasicMaterial({ color: pal.deliveryOk });
       deliveryGroup.add(new THREE.Line(lineGeom, lineMat));
     }
     for (const wp of waypoints) {
       const marker = new THREE.Mesh(
         new THREE.SphereGeometry(0.055, 12, 12),
-        new THREE.MeshBasicMaterial({ color: (wp.tilt_deg || 0) > 0 ? 0xf59e0b : 0x22d3ee })
+        new THREE.MeshBasicMaterial({ color: (wp.tilt_deg || 0) > 0 ? pal.deliveryTilt : pal.deliveryOk })
       );
       marker.position.set(wp.x, 0.055, wp.z);
       deliveryGroup.add(marker);
@@ -1410,16 +2826,16 @@
       const clrText = result.min_clearance_m == null ? 'n/a' : `${result.min_clearance_m.toFixed(2)} m`;
       const lenText = `${(result.path_length_m ?? 0).toFixed(2)} m`;
       elDelivSummary.className = 'alert-card green';
-      elDelivSummary.textContent = `Reachable | tilt: ${tiltLabel} | min clearance: ${clrText} | length: ${lenText}`;
+      elDelivSummary.textContent = `Reachable · tilt: ${tiltLabel} · min clearance: ${clrText} · length: ${lenText}`;
     } else {
       const bn = result.bottleneck || {};
       const reason = bn.reason || 'path_blocked';
       const target = bn.target_label ? ` (${bn.target_label})` : '';
       const rem = typeof bn.remaining_distance_m === 'number'
-        ? ` | remaining: ${bn.remaining_distance_m.toFixed(2)} m`
+        ? ` · remaining: ${bn.remaining_distance_m.toFixed(2)} m`
         : '';
       elDelivSummary.className = 'alert-card red';
-      elDelivSummary.textContent = `Blocked | ${reason}${target}${rem}`;
+      elDelivSummary.textContent = `Blocked · ${reason}${target}${rem}`;
 
       const bp = bn.pose || bn.closest_pose;
       if (bp && Number.isFinite(bp.x) && Number.isFinite(bp.z)) {
@@ -1427,14 +2843,14 @@
         ringGeom.rotateX(Math.PI / 2);
         const ring = new THREE.Mesh(
           ringGeom,
-          new THREE.MeshBasicMaterial({ color: 0xef4444, side: THREE.DoubleSide })
+          new THREE.MeshBasicMaterial({ color: pal.deliveryBlocked, side: THREE.DoubleSide })
         );
         ring.position.set(bp.x, 0.06, bp.z);
         deliveryGroup.add(ring);
 
         const pin = new THREE.Mesh(
           new THREE.SphereGeometry(0.1, 16, 16),
-          new THREE.MeshBasicMaterial({ color: 0xef4444 })
+          new THREE.MeshBasicMaterial({ color: pal.deliveryBlocked })
         );
         pin.position.set(bp.x, 0.45, bp.z);
         deliveryGroup.add(pin);
@@ -1443,7 +2859,7 @@
 
     if (waypoints.length > 0) {
       const ghostGeom = new THREE.BoxGeometry(dims.width_m, dims.height_m, dims.depth_m);
-      const ghostColor = result.requires_tilt ? 0xf59e0b : 0x38bdf8;
+      const ghostColor = result.requires_tilt ? pal.deliveryTilt : pal.deliveryOk;
       const ghostMat = new THREE.MeshBasicMaterial({
         color: ghostColor,
         transparent: true,
@@ -1469,6 +2885,26 @@
     }
   }
 
+  function applyObjectsFilter() {
+    const query = elObjectsFilter.value.trim().toLowerCase();
+    const items = elObjectsList.querySelectorAll('li');
+    let visible = 0;
+    for (const li of items) {
+      const hay = li.dataset.search || '';
+      const match = !query || hay.includes(query);
+      li.classList.toggle('hidden', !match);
+      if (match) visible += 1;
+    }
+    elObjectsEmpty.classList.toggle('hidden', visible > 0);
+    if (!items.length) {
+      elObjectsEmpty.textContent = 'No objects in scene.';
+    } else if (visible === 0) {
+      elObjectsEmpty.textContent = `No objects matching "${elObjectsFilter.value.trim()}".`;
+    }
+  }
+
+  elObjectsFilter.addEventListener('input', applyObjectsFilter);
+
   // --- UI Update from Server Response ---
   function applySceneUpdate(data, reloadPhoto = true) {
     state.sessionId = data.session_id;
@@ -1487,15 +2923,20 @@
     refreshRoomTwinLink();
     refreshDeliveryTargetOptions(data, reloadPhoto);
 
-    elScaleBadge.textContent = `Scale: ${data.scale.toFixed(4)}x (${data.calibration?.mode || 'uncalibrated'})`;
+    const scaleText = `${data.scale.toFixed(4)}x`;
+    elScaleBadge.textContent = `${scaleText} (${data.calibration?.mode || 'uncalibrated'})`;
+    elMetricBoxes.textContent = String(data.boxes.length);
+    elMetricWalls.textContent = String(data.walls.length);
+    elMetricDoors.textContent = String(data.door_swings.length);
+    elMetricScale.textContent = scaleText;
+    elMetricScale.classList.toggle('is-accent', data.calibration?.mode && data.calibration.mode !== 'uncalibrated');
     elStripCounts.textContent = `${data.boxes.length} box(es) | ${data.walls.length} wall(s) | ${data.door_swings.length} door(s)`;
 
     if (reloadPhoto) {
       elViewSelect.innerHTML = '';
       elCompView.innerHTML = '';
       (data.photos || []).forEach((p, idx) => {
-        const opt = new Option(`${idx + 1}: ${p.name}`, String(idx));
-        elViewSelect.add(opt);
+        elViewSelect.add(new Option(`${idx + 1}: ${p.name}`, String(idx)));
         elCompView.add(new Option(`${idx + 1}: ${p.name}`, String(idx)));
       });
       if (data.photos && data.photos.length) {
@@ -1507,7 +2948,9 @@
 
     // Alerts
     elAlertsList.innerHTML = '';
-    if (!data.alerts || data.alerts.length === 0) {
+    const alertCount = (data.alerts || []).length;
+    elAlertsCount.textContent = String(alertCount);
+    if (!alertCount) {
       const ok = document.createElement('div');
       ok.className = 'alert-card green';
       ok.textContent = 'All placed furniture clears walkways (>= 0.60 m) and door swings.';
@@ -1525,31 +2968,53 @@
     elObjectsList.innerHTML = '';
     for (const b of data.boxes || []) {
       const li = document.createElement('li');
-      const span = document.createElement('span');
-      span.textContent = `${b.label} [${b.kind}] ${b.size[0].toFixed(2)}×${b.size[2].toFixed(2)}×${b.size[1].toFixed(2)} m`;
-      li.appendChild(span);
+      const isDoor = b.kind !== 'candidate' && b.label.toLowerCase().includes('door');
+      li.dataset.kind = b.kind === 'candidate' ? 'candidate' : (isDoor ? 'door' : 'existing');
+      li.dataset.search = `${b.label} ${b.kind}`.toLowerCase();
+
+      const info = document.createElement('div');
+      info.className = 'obj-info';
+      const head = document.createElement('div');
+      head.className = 'obj-head';
+      const name = document.createElement('span');
+      name.className = 'obj-name';
+      name.textContent = b.label;
+      const chip = document.createElement('span');
+      chip.className = `kind-chip ${b.kind === 'candidate' ? 'is-candidate' : (isDoor ? 'is-door' : 'is-existing')}`;
+      chip.textContent = b.kind;
+      head.appendChild(name);
+      head.appendChild(chip);
+
+      const dims = document.createElement('span');
+      dims.className = 'obj-dims';
+      dims.textContent = `${b.size[0].toFixed(2)} × ${b.size[2].toFixed(2)} × ${b.size[1].toFixed(2)} m`;
+      info.appendChild(head);
+      info.appendChild(dims);
+      li.appendChild(info);
 
       if (b.kind === 'candidate') {
         const del = document.createElement('button');
         del.type = 'button';
+        del.className = 'bar-btn bar-btn-sm';
         del.textContent = 'Remove';
         del.addEventListener('click', async () => {
           try {
             const body = await apiJson(`/api/session/${state.sessionId}/candidates/${b.id}`, { method: 'DELETE' });
             applySceneUpdate(body, false);
           } catch (err) {
-            setStatus(err.message || 'Failed to remove candidate.', true);
+            setStatus(err.message || 'Failed to remove candidate.', 'error');
           }
         });
         li.appendChild(del);
       } else {
         const calBtn = document.createElement('button');
         calBtn.type = 'button';
+        calBtn.className = 'bar-btn bar-btn-sm';
         calBtn.textContent = 'Calibrate';
         calBtn.addEventListener('click', async () => {
           const known = parseFloat(elSpanMeters.value);
           if (!Number.isFinite(known) || known <= 0) {
-            setStatus('Enter a valid positive known span in meters.', true);
+            setStatus('Enter a valid positive known span in meters.', 'error');
             return;
           }
           try {
@@ -1559,9 +3024,9 @@
               body: JSON.stringify({ mode: 'box_edge', box_id: b.id, known_meters: known }),
             });
             applySceneUpdate(body, false);
-            setStatus(`Calibrated using ${b.label} span = ${known.toFixed(2)} m (scale ${body.scale.toFixed(4)}x).`);
+            setStatus(`Calibrated using ${b.label} span = ${known.toFixed(2)} m (scale ${body.scale.toFixed(4)}x).`, 'ok');
           } catch (err) {
-            setStatus(err.message || 'Calibration failed.', true);
+            setStatus(err.message || 'Calibration failed.', 'error');
           }
         });
         li.appendChild(calBtn);
@@ -1571,24 +3036,47 @@
 
     for (const d of data.door_swings || []) {
       const li = document.createElement('li');
-      const span = document.createElement('span');
-      span.textContent = `${d.label} [door] R=${d.radius_m.toFixed(2)} m`;
-      li.appendChild(span);
+      li.dataset.kind = 'door';
+      li.dataset.search = `${d.label} door swing`.toLowerCase();
+
+      const info = document.createElement('div');
+      info.className = 'obj-info';
+      const head = document.createElement('div');
+      head.className = 'obj-head';
+      const name = document.createElement('span');
+      name.className = 'obj-name';
+      name.textContent = d.label;
+      const chip = document.createElement('span');
+      chip.className = 'kind-chip is-door';
+      chip.textContent = 'door';
+      head.appendChild(name);
+      head.appendChild(chip);
+
+      const dims = document.createElement('span');
+      dims.className = 'obj-dims';
+      dims.textContent = `R=${d.radius_m.toFixed(2)} m · ${Math.round(d.sweep_deg)}°`;
+      info.appendChild(head);
+      info.appendChild(dims);
+      li.appendChild(info);
+
       const del = document.createElement('button');
       del.type = 'button';
+      del.className = 'bar-btn bar-btn-sm';
       del.textContent = 'Remove';
       del.addEventListener('click', async () => {
         try {
           const body = await apiJson(`/api/session/${state.sessionId}/doors/${d.id}`, { method: 'DELETE' });
           applySceneUpdate(body, false);
         } catch (err) {
-          setStatus(err.message || 'Failed to remove door swing.', true);
+          setStatus(err.message || 'Failed to remove door swing.', 'error');
         }
       });
       li.appendChild(del);
       elObjectsList.appendChild(li);
     }
 
+    elObjectsCount.textContent = String((data.boxes || []).length + (data.door_swings || []).length);
+    applyObjectsFilter();
     renderThreeScene(data);
   }
 
@@ -1619,7 +3107,7 @@
   elScanForm.addEventListener('submit', async (e) => {
     e.preventDefault();
     if (!selectedFiles.length) {
-      setStatus('Select 1 to 4 room photos before scanning.', true);
+      setStatus('Select 1 to 4 room photos before scanning.', 'error');
       return;
     }
     const fd = new FormData();
@@ -1631,13 +3119,13 @@
     if (vf) fd.append('vfov_override', vf);
 
     elBtnScan.disabled = true;
-    setStatus('Running Molmo3-4B 3D grounding, floor normals, and segmentation masks...');
+    setStatus('Running Molmo3-4B 3D grounding, floor normals, and segmentation masks...', 'info');
     try {
       const body = await apiJson('/api/analyze', { method: 'POST', body: fd });
       applySceneUpdate(body, true);
-      setStatus(`Scan complete: lifted ${body.boxes.length} 3D box(es) across ${body.photos.length} angle(s).`);
+      setStatus(`Scan complete: lifted ${body.boxes.length} 3D box(es) across ${body.photos.length} angle(s).`, 'ok');
     } catch (err) {
-      setStatus(err.message || 'Room scan failed.', true);
+      setStatus(err.message || 'Room scan failed.', 'error');
     } finally {
       elBtnScan.disabled = false;
     }
@@ -1665,7 +3153,7 @@
       });
       applySceneUpdate(body, false);
     } catch (err) {
-      setStatus(err.message || 'Candidate update failed.', true);
+      setStatus(err.message || 'Candidate update failed.', 'error');
     }
   }
 
@@ -1717,7 +3205,7 @@
       });
       applySceneUpdate(body, false);
     } catch (err) {
-      setStatus(err.message || 'Door update failed.', true);
+      setStatus(err.message || 'Door update failed.', 'error');
     }
   });
 
@@ -1731,13 +3219,13 @@
   document.getElementById('btn-deliv-use-door').addEventListener('click', () => {
     const doors = state.scene?.door_swings || [];
     if (!doors.length) {
-      setStatus('No doorway detected or added yet. Add a door swing first or enter coordinates manually.');
+      setStatus('No doorway detected or added yet. Add a door swing first or enter coordinates manually.', 'warn');
       return;
     }
     const door = doors[0];
     elDelivStartX.value = door.hinge_xz[0].toFixed(2);
     elDelivStartZ.value = door.hinge_xz[1].toFixed(2);
-    setStatus(`Start pose filled from ${door.label} hinge (${elDelivStartX.value}, ${elDelivStartZ.value}).`);
+    setStatus(`Start pose filled from ${door.label} hinge (${elDelivStartX.value}, ${elDelivStartZ.value}).`, 'info');
   });
 
   elDelivForm.addEventListener('submit', async (e) => {
@@ -1765,7 +3253,7 @@
     } else {
       const cand = (state.scene?.boxes || []).find((b) => b.id === targetVal && b.kind === 'candidate');
       if (!cand) {
-        setStatus('Selected candidate box is no longer present.', true);
+        setStatus('Selected candidate box is no longer present.', 'error');
         return;
       }
       payload.candidate_id = cand.id;
@@ -1781,18 +3269,18 @@
     const gyRaw = elDelivGoalYaw.value.trim();
     if (gxRaw !== '' || gzRaw !== '') {
       if (gxRaw === '' || gzRaw === '') {
-        setStatus('Enter both Goal X and Goal Z when overriding the goal position.', true);
+        setStatus('Enter both Goal X and Goal Z when overriding the goal position.', 'error');
         return;
       }
       payload.goal_xz = [parseFloat(gxRaw), parseFloat(gzRaw)];
     } else if (targetVal === 'custom') {
-      setStatus('Enter Goal X and Goal Z for a custom delivery item.', true);
+      setStatus('Enter Goal X and Goal Z for a custom delivery item.', 'error');
       return;
     }
     if (gyRaw !== '') payload.goal_yaw_deg = parseFloat(gyRaw);
 
     elBtnPlanDeliv.disabled = true;
-    setStatus('Planning SE(2)+tilt delivery clearance path...');
+    setStatus('Planning SE(2)+tilt delivery clearance path...', 'info');
     try {
       const result = await apiJson(`/api/session/${state.sessionId}/delivery-path`, {
         method: 'POST',
@@ -1800,9 +3288,9 @@
         body: JSON.stringify(payload),
       });
       renderDeliveryPath(result, dims);
-      setStatus(elDelivSummary.textContent, !result.reachable);
+      setStatus(elDelivSummary.textContent, result.reachable ? 'ok' : 'error');
     } catch (err) {
-      setStatus(err.message || 'Delivery path planning failed.', true);
+      setStatus(err.message || 'Delivery path planning failed.', 'error');
     } finally {
       elBtnPlanDeliv.disabled = !state.sessionId;
     }
@@ -1818,7 +3306,7 @@
     try {
       parsed = JSON.parse(await file.text());
     } catch {
-      setStatus(`Could not parse ${file.name} as valid JSON.`, true);
+      setStatus(`Could not parse ${file.name} as valid JSON.`, 'error');
       return;
     }
     try {
@@ -1828,9 +3316,9 @@
         body: JSON.stringify(parsed),
       });
       applySceneUpdate(body, true);
-      setStatus(`Loaded ${file.name}: ${body.boxes.length} box(es), ${body.walls.length} wall(s), ${body.door_swings.length} door(s).`);
+      setStatus(`Loaded ${file.name}: ${body.boxes.length} box(es), ${body.walls.length} wall(s), ${body.door_swings.length} door(s).`, 'ok');
     } catch (err) {
-      setStatus(err.message || 'Failed to load scene JSON.', true);
+      setStatus(err.message || 'Failed to load scene JSON.', 'error');
     }
   });
 
@@ -1859,7 +3347,13 @@
   document.getElementById('btn-toggle-walls').addEventListener('click', (e) => {
     state.showWalls = !state.showWalls;
     e.currentTarget.setAttribute('aria-pressed', String(state.showWalls));
-    e.currentTarget.textContent = `Walls: ${state.showWalls ? 'On' : 'Off'}`;
+    e.currentTarget.classList.toggle('is-active', state.showWalls);
+    const labelNode = e.currentTarget.lastChild;
+    if (labelNode && labelNode.nodeType === Node.TEXT_NODE) {
+      labelNode.textContent = ` Walls: ${state.showWalls ? 'On' : 'Off'}`;
+    } else {
+      e.currentTarget.textContent = `Walls: ${state.showWalls ? 'On' : 'Off'}`;
+    }
     if (state.scene) renderThreeScene(state.scene);
   });
 
@@ -1875,13 +3369,81 @@
   elCompView.addEventListener('change', refreshCompositePreview);
   document.getElementById('btn-close-dialog').addEventListener('click', () => elDialog.close());
 
+  // --- Keyboard Shortcuts Popover & Handlers ---
+  function toggleShortcuts(force) {
+    const open = typeof force === 'boolean' ? force : elShortcutsPop.classList.contains('hidden');
+    elShortcutsPop.classList.toggle('hidden', !open);
+  }
+  elShortcutsBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    toggleShortcuts();
+  });
+  document.getElementById('btn-close-shortcuts').addEventListener('click', () => toggleShortcuts(false));
+  document.addEventListener('click', (e) => {
+    if (!elShortcutsPop.classList.contains('hidden') && !elShortcutsPop.contains(e.target) && e.target !== elShortcutsBtn) {
+      toggleShortcuts(false);
+    }
+  });
+
+  document.addEventListener('keydown', (e) => {
+    const target = e.target;
+    const isEditable = target && (
+      target.tagName === 'INPUT' ||
+      target.tagName === 'TEXTAREA' ||
+      target.tagName === 'SELECT' ||
+      target.isContentEditable
+    );
+
+    if (e.key === 'Escape') {
+      if (!elShortcutsPop.classList.contains('hidden')) {
+        toggleShortcuts(false);
+      } else if (elDialog.open) {
+        elDialog.close();
+      } else if (elRoomTwinDialog.open) {
+        elRoomTwinDialog.close();
+      }
+      return;
+    }
+
+    if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+      const activeForm = target && target.closest ? target.closest('form') : null;
+      if (activeForm) {
+        const submitBtn = activeForm.querySelector('button[type="submit"]');
+        if (submitBtn && !submitBtn.disabled) {
+          e.preventDefault();
+          activeForm.requestSubmit(submitBtn);
+          return;
+        }
+      }
+      if (!elBtnCalib.disabled) {
+        e.preventDefault();
+        elBtnCalib.click();
+      } else if (!elBtnScan.disabled && selectedFiles.length) {
+        e.preventDefault();
+        elScanForm.requestSubmit(elBtnScan);
+      }
+      return;
+    }
+
+    if (isEditable) return;
+
+    if (e.key === '/') {
+      e.preventDefault();
+      elObjectsFilter.focus();
+      elObjectsFilter.select();
+    } else if (e.key === '?') {
+      e.preventDefault();
+      toggleShortcuts();
+    }
+  });
+
   // --- Initial Health Check ---
   fetch('/api/health').then((r) => r.json()).then((h) => {
-    elHealth.textContent = h.cuda ? `GPU: ${h.gpu}` : 'CPU Mode';
-    elHealth.classList.add(h.cuda ? 'green' : 'amber');
+    elHealthText.textContent = h.cuda ? `GPU: ${h.gpu}` : 'CPU Mode';
+    elHealth.classList.add(h.cuda ? 'telem-ok' : 'telem-warn');
   }).catch(() => {
-    elHealth.textContent = 'Server offline';
-    elHealth.classList.add('red');
+    elHealthText.textContent = 'Server offline';
+    elHealth.classList.add('telem-err');
   });
 </script>
 </body>
