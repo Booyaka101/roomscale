@@ -2,6 +2,17 @@
 
 All notable changes to RoomScale are documented in this file.
 
+## [1.3.0] - 2027-01-02
+
+### Changed
+- Web UI (`roomscale.static`): applied the Booyaka v3 design system (Pure Paper light and Crisp Obsidian dark, Signal Terracotta accent) with a 46px Top Instrument Bar, flush 3-column hairline workspace, inline Metric Ledger (`Boxes`, `Walls`, `Doors`, `Scale`, `FOV`, `Walkway`, `Tolerance`), numbered section headers (`01 / Source` through `07 / Scene Objects`), custom selects, tactile switches, flat neutral disabled CTAs, and zero CDN requests.
+- `roomscale.exporter`: updated `export_svg()` palette and font stacks (`system-ui` UI labels, `ui-monospace` measurements) to match Crisp Obsidian and Signal Terracotta.
+
+### Added
+- Web UI (`roomscale.static`): added a persistent Pure Paper / Crisp Obsidian theme toggle (`localStorage["booyaka:theme"]`, `prefers-color-scheme` fallback, `?embed=1` chrome hiding, and same-origin `booyaka:theme` `postMessage` sync) that dynamically updates the Three.js viewport and 2D calibration canvas.
+- Web UI (`roomscale.static`): added live scene object filtering (`/`) and a keyboard shortcuts popover (`?`, `Ctrl+Enter`, `Escape`) with modal-open guards and `aria-expanded` sync on `#btn-shortcuts`.
+- Web UI (`roomscale.static`): extended `setStatus()` to accept semantic tones (`info`, `ok`, `warn`, `error`) while retaining boolean compatibility.
+
 ## [1.2.0] - 2027-01-01
 
 ### Added
