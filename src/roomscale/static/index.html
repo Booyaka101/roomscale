@@ -1431,7 +1431,7 @@
 
       <span class="topbar-divider" aria-hidden="true"></span>
 
-      <button type="button" class="icon-btn" id="btn-shortcuts" aria-label="Keyboard shortcuts" title="Keyboard shortcuts (?)">?</button>
+      <button type="button" class="icon-btn" id="btn-shortcuts" aria-label="Keyboard shortcuts" aria-expanded="false" aria-controls="shortcuts-popover" title="Keyboard shortcuts (?)">?</button>
       <button type="button" class="icon-btn" id="btn-theme" aria-label="Toggle color theme" title="Toggle light/dark theme">
         <svg id="theme-icon-sun" class="btn-icon hidden" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <circle cx="8" cy="8" r="3"/>
@@ -3373,6 +3373,7 @@
   function toggleShortcuts(force) {
     const open = typeof force === 'boolean' ? force : elShortcutsPop.classList.contains('hidden');
     elShortcutsPop.classList.toggle('hidden', !open);
+    elShortcutsBtn.setAttribute('aria-expanded', String(open));
   }
   elShortcutsBtn.addEventListener('click', (e) => {
     e.stopPropagation();
@@ -3395,15 +3396,17 @@
     );
 
     if (e.key === 'Escape') {
-      if (!elShortcutsPop.classList.contains('hidden')) {
-        toggleShortcuts(false);
-      } else if (elDialog.open) {
+      if (elDialog.open) {
         elDialog.close();
       } else if (elRoomTwinDialog.open) {
         elRoomTwinDialog.close();
+      } else if (!elShortcutsPop.classList.contains('hidden')) {
+        toggleShortcuts(false);
       }
       return;
     }
+
+    if (elDialog.open || elRoomTwinDialog.open) return;
 
     if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
       const activeForm = target && target.closest ? target.closest('form') : null;
